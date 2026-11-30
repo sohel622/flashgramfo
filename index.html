@@ -986,6 +986,62 @@
     .verified-badge.lg svg { width: 13px; height: 13px; }
     .verified-badge-slot { display: inline-flex; vertical-align: middle; }
     .verified-badge-slot:empty { display: none; }
+
+    /* Creator Category Badge (profiles.creator_type) — compact dark badge
+       with small white icon & white category text shown under @username,
+       completely separate from the verification badge. */
+    .creator-badge-slot {
+      display: inline-flex;
+      align-items: center;
+      margin-top: 6px;
+      max-width: 100%;
+    }
+    .creator-badge-slot:empty {
+      display: none;
+      margin-top: 0;
+    }
+    .creator-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px 3px 7px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, rgba(28, 28, 34, 0.96), rgba(16, 16, 20, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      line-height: 1.25;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    .creator-badge-icon {
+      width: 13px;
+      height: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+    .creator-badge-icon svg {
+      width: 13px;
+      height: 13px;
+      display: block;
+      color: #ffffff;
+    }
+    .creator-badge-label {
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #page-profile.profile-color-light .creator-badge {
+      background: linear-gradient(135deg, rgba(24, 24, 30, 0.94), rgba(14, 14, 18, 0.96));
+      border-color: rgba(0, 0, 0, 0.14);
+      color: #ffffff;
+    }
     .post-time {
       font-weight: 400;
       font-size: 13px;
@@ -4300,6 +4356,7 @@
       <div class="profile-hero-info">
         <h1 class="profile-hero-name"><span id="profile-display-name">Sign In</span><span class="verified-badge-slot" id="profile-name-badge" data-uid="" data-handle="" data-large="1"></span></h1>
         <div class="profile-hero-handle" id="profile-handle">@user</div>
+        <div class="creator-badge-slot" id="profile-creator-badge" data-uid="" data-handle=""></div>
       </div>
       <div class="profile-hero-avatar-wrap" id="profile-avatar-wrap" onclick="openEditProfile()" title="Profile picture">
         <img id="profile-avatar-img" class="profile-hero-avatar-img" src="" alt="Profile picture" style="display:none;" />
@@ -5211,6 +5268,7 @@ let profile = {
   handle: 'user',
   role: 'user',
   is_verified: false,
+  creator_type: null,
   profile_color: '#000000',
   bio: '',
   avatar_url: null,
@@ -5263,11 +5321,11 @@ async function loadAuthorProfiles(userIds) {
     if (supabaseClient.isLocalAdapter) {
       // The local adapter has no .in(): read all profiles and filter.
       const res = await supabaseClient.from('profiles')
-        .select('user_id,username,display_name,full_name,avatar_url,is_verified,profile_color');
+        .select('user_id,username,display_name,full_name,avatar_url,is_verified,creator_type,profile_color');
       rows = Array.isArray(res.data) ? res.data : [];
     } else {
       const { data, error } = await supabaseClient.from('profiles')
-        .select('user_id,username,display_name,full_name,avatar_url,is_verified,profile_color')
+        .select('user_id,username,display_name,full_name,avatar_url,is_verified,creator_type,profile_color')
         .in('user_id', missing);
       if (error) throw new Error(error.message);
       rows = Array.isArray(data) ? data : [];
@@ -5275,6 +5333,7 @@ async function loadAuthorProfiles(userIds) {
     rows.forEach(p => {
       const uid = p.user_id ? String(p.user_id).toLowerCase() : '';
       if (!uid) return;
+      const ct = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(p.creator_type) : null;
       authorProfiles.set(uid, {
         user_id: uid,
         username: (p.username || '').replace(/^@/, ''),
@@ -5282,9 +5341,11 @@ async function loadAuthorProfiles(userIds) {
         full_name: p.full_name || '',
         avatar_url: p.avatar_url || '',
         is_verified: p.is_verified === true,
+        creator_type: ct,
         profile_color: normalizeProfileColor(p.profile_color),
       });
       cacheVerified(uid, p.is_verified === true);
+      if (typeof cacheCreatorType === 'function') cacheCreatorType(uid, ct);
     });
     // Remember authors with no profile row so we don't re-query them
     // on every load (a later Realtime profile insert clears it).
@@ -5461,6 +5522,7 @@ function saveProfileLocalCache() {
       bio: profile.bio || '',
       avatar_url: profile.avatar_url || null,
       is_verified: profile.is_verified === true,
+      creator_type: typeof normalizeCreatorType === 'function' ? normalizeCreatorType(profile.creator_type) : (profile.creator_type || null),
       role: profile.role || 'user',
       profile_color: profile.profile_color || '#000000',
       updated_at: profile.updated_at || null,
@@ -5492,11 +5554,17 @@ function hydrateProfileFromLocalCache() {
     if (typeof cached.bio === 'string') profile.bio = cached.bio;
     if (cached.avatar_url) profile.avatar_url = cached.avatar_url;
     if (typeof cached.is_verified === 'boolean') profile.is_verified = cached.is_verified;
+    if ('creator_type' in cached) {
+      profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(cached.creator_type) : (cached.creator_type || null);
+    }
     if (cached.role) profile.role = cached.role;
     if (cached.profile_color) profile.profile_color = cached.profile_color;
     if (cached.updated_at) profile.updated_at = cached.updated_at;
     if (cached.id && typeof cacheVerified === 'function') {
       cacheVerified(cached.id, cached.is_verified === true);
+    }
+    if (cached.id && typeof cacheCreatorType === 'function') {
+      cacheCreatorType(cached.id, profile.creator_type || null);
     }
     if (cached.stats && typeof profileStats !== 'undefined') {
       ['posts', 'followers', 'following', 'likes'].forEach(k => {
@@ -5815,6 +5883,7 @@ if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLoca
     prows.forEach(r => {
       if (r.key === 'id' && r.val) profile.id = r.val;
       else if (r.key === 'is_verified') profile.is_verified = r.val === true;
+      else if (r.key === 'creator_type') profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(r.val) : (r.val || null);
       else if (r.key in profile) profile[r.key] = r.val;
       if (typeof r.key === 'string' && r.key.indexOf('verified_confirmed_') === 0 && r.val) {
         verifiedConfirmedUsers[r.key.slice('verified_confirmed_'.length)] = true;
@@ -5822,6 +5891,9 @@ if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLoca
     });
     if (profile.id && typeof cacheVerified === 'function') {
       cacheVerified(profile.id, profile.is_verified === true);
+    }
+    if (profile.id && typeof cacheCreatorType === 'function') {
+      cacheCreatorType(profile.id, profile.creator_type || null);
     }
   } catch(e) {
     console.warn('DB initialization error', e);
@@ -6673,6 +6745,7 @@ async function loadUserProfileFromSupabase(userId) {
       profile.username_updated_at = data.username_updated_at || data.updated_at || null;
       profile.bio_updated_at = data.bio_updated_at || data.updated_at || null;
       profile.is_verified = data.is_verified === true;
+      profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(data.creator_type) : (data.creator_type || null);
       profile.role = data.role || 'user';
       profile.profile_color = normalizeProfileColor(data.profile_color);
       // Profile edit quota (read-only here; the quota trigger owns it).
@@ -6683,11 +6756,13 @@ async function loadUserProfileFromSupabase(userId) {
         latestBanProfileRow = data;
       }
       cacheVerified(profile.id, profile.is_verified);
+      if (typeof cacheCreatorType === 'function') cacheCreatorType(profile.id, profile.creator_type);
 
       // Cache locally in IndexedDB and synchronous localStorage cache
       try {
         if (profile.id) await dbPut('profile', { key: 'id', val: profile.id });
         await dbPut('profile', { key: 'is_verified', val: !!profile.is_verified });
+        await dbPut('profile', { key: 'creator_type', val: profile.creator_type || '' });
         await dbPut('profile', { key: 'name', val: profile.name });
         await dbPut('profile', { key: 'handle', val: profile.handle });
         await dbPut('profile', { key: 'bio', val: profile.bio });
@@ -6708,6 +6783,7 @@ async function loadUserProfileFromSupabase(userId) {
       applyProfile();
       renderProfileGrid();
       refreshAllVerifiedBadgeSlots();
+      if (typeof refreshAllCreatorBadgeSlots === 'function') refreshAllCreatorBadgeSlots();
       loadProfileStats();
 
       // New users only: the sync JUST created this row on first login,
@@ -7580,11 +7656,14 @@ async function handlePasswordSignIn() {
       profile.bio = existingProfile.bio || '';
       profile.avatar_url = existingProfile.avatar_url || null;
       profile.is_verified = existingProfile.is_verified === true;
+      profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(existingProfile.creator_type) : (existingProfile.creator_type || null);
       profile.profile_color = normalizeProfileColor(existingProfile.profile_color);
       cacheVerified(profile.id, profile.is_verified);
+      if (typeof cacheCreatorType === 'function') cacheCreatorType(profile.id, profile.creator_type);
       applyProfile();
       renderProfileGrid();
       refreshAllVerifiedBadgeSlots();
+      if (typeof refreshAllCreatorBadgeSlots === 'function') refreshAllCreatorBadgeSlots();
       showToast('Welcome back, ' + (profile.name || '@' + profile.handle) + ' 👋');
     } else if (!profileQueryFailed) {
       // The query succeeded and no profile row exists yet: a
@@ -8956,6 +9035,7 @@ async function handleBannedLogout() {
     profile.bio = '';
     profile.avatar_url = null;
     profile.is_verified = false;
+    profile.creator_type = null;
   }
   if (typeof clearProfileLocalCache === 'function') {
     try { clearProfileLocalCache(); } catch (_) {}
@@ -9334,6 +9414,12 @@ function applyProfile() {
     syncVerifiedBadgeSlot(nameBadgeSlot);
   }
   document.getElementById('profile-handle').textContent = '@' + (profile.handle || 'user');
+  const creatorBadgeSlot = document.getElementById('profile-creator-badge');
+  if (creatorBadgeSlot && typeof syncCreatorBadgeSlot === 'function') {
+    creatorBadgeSlot.setAttribute('data-uid', profile.id || '');
+    creatorBadgeSlot.setAttribute('data-handle', profile.handle || '');
+    syncCreatorBadgeSlot(creatorBadgeSlot);
+  }
   document.getElementById('profile-bio').textContent = profile.bio || '';
   // Real Supabase counts (loadProfileStats fills profileStats).
   // The old code read profile.following / profile.followers, which
@@ -9724,6 +9810,7 @@ async function handleSignOut() {
   profile.bio = '';
   profile.avatar_url = null;
   profile.is_verified = false;
+  profile.creator_type = null;
   profileStats = { posts: 0, followers: 0, following: 0, likes: 0 };
   clearProfileLocalCache();
 
@@ -10749,19 +10836,206 @@ function refreshAllVerifiedBadgeSlots() {
   if (typeof document === 'undefined' || !document.querySelectorAll) return;
   document.querySelectorAll('.verified-badge-slot').forEach(syncVerifiedBadgeSlot);
 }
-// A profile row changed in Supabase (dashboard flip of is_verified):
+
+// ═══════════════════════════════════════════════════════════════
+//  20-CATEGORY CREATOR BADGE SYSTEM (profiles.creator_type)
+//  Reads public.profiles.creator_type (no new column), renders
+//  custom white SVG logos + white label underneath @username,
+//  hides cleanly when NULL, and stays live via Supabase Realtime.
+// ═══════════════════════════════════════════════════════════════
+const creatorTypeCache = {};
+const CREATOR_BADGE_CATEGORIES = {
+  boxing_creator: {
+    key: 'boxing_creator',
+    label: 'Boxing Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V7a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v5a4 4 0 0 0 4 4h7a3 3 0 0 0 3-3v-1a2 2 0 0 0-2-2h-4"/><path d="M8 15v4a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3"/><path d="M8 18h10"/></svg>'
+  },
+  recipe_creator: {
+    key: 'recipe_creator',
+    label: 'Recipe Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/><path d="M9 11h5"/></svg>'
+  },
+  gaming_creator: {
+    key: 'gaming_creator',
+    label: 'Gaming Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4"/><path d="M8 9v4"/><circle cx="15.5" cy="12" r="0.8" fill="currentColor"/><circle cx="17.5" cy="10" r="0.8" fill="currentColor"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>'
+  },
+  ai_creator: {
+    key: 'ai_creator',
+    label: 'AI Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M2 14h2"/><path d="M20 14h2"/><circle cx="9.5" cy="13.5" r="1" fill="currentColor"/><circle cx="14.5" cy="13.5" r="1" fill="currentColor"/><path d="M9.5 17h5"/></svg>'
+  },
+  moderation_creator: {
+    key: 'moderation_creator',
+    label: 'Moderation Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'
+  },
+  education_creator: {
+    key: 'education_creator',
+    label: 'Education Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>'
+  },
+  comedy_creator: {
+    key: 'comedy_creator',
+    label: 'Comedy Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2.5 4 2.5 4-2.5 4-2.5"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg>'
+  },
+  music_creator: {
+    key: 'music_creator',
+    label: 'Music Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>'
+  },
+  fitness_creator: {
+    key: 'fitness_creator',
+    label: 'Fitness Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5a2 2 0 0 0-3 3L6 12l-2.5 2.5a2 2 0 0 0 3 3"/><path d="M17.5 17.5a2 2 0 0 0 3-3L18 12l2.5-2.5a2 2 0 0 0-3-3"/><path d="M6 12h12"/><path d="M8 8v8"/><path d="M16 8v8"/></svg>'
+  },
+  beauty_creator: {
+    key: 'beauty_creator',
+    label: 'Beauty Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 17v4"/><path d="M17 19h4"/><path d="M5 3v3"/><path d="M3.5 4.5h3"/></svg>'
+  },
+  cooking_creator: {
+    key: 'cooking_creator',
+    label: 'Cooking Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h20"/><path d="M20 12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5"/><path d="M4 9h16a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M10 4h4"/><path d="M12 4v3"/></svg>'
+  },
+  travel_creator: {
+    key: 'travel_creator',
+    label: 'Travel Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>'
+  },
+  technology_creator: {
+    key: 'technology_creator',
+    label: 'Technology Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>'
+  },
+  photography_creator: {
+    key: 'photography_creator',
+    label: 'Photography Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>'
+  },
+  art_creator: {
+    key: 'art_creator',
+    label: 'Art Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".7" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".7" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".7" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".7" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>'
+  },
+  dance_creator: {
+    key: 'dance_creator',
+    label: 'Dance Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="M7 10l4-2 3 2 4-2"/><path d="M13 10l-1 5 4 5"/><path d="M12 15l-4 5"/></svg>'
+  },
+  fashion_creator: {
+    key: 'fashion_creator',
+    label: 'Fashion Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>'
+  },
+  sports_creator: {
+    key: 'sports_creator',
+    label: 'Sports Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>'
+  },
+  vlogging_creator: {
+    key: 'vlogging_creator',
+    label: 'Vlogging Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>'
+  },
+  science_creator: {
+    key: 'science_creator',
+    label: 'Science Creator',
+    svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-5.2 9.4A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.6L14 9V3"/><path d="M7 16h10"/></svg>'
+  }
+};
+
+function normalizeCreatorType(val) {
+  if (val === null || val === undefined) return null;
+  const key = String(val).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (!key || key === 'null' || key === 'none') return null;
+  return Object.prototype.hasOwnProperty.call(CREATOR_BADGE_CATEGORIES, key) ? key : null;
+}
+
+function getCreatorBadgeInfo(val) {
+  const key = normalizeCreatorType(val);
+  return key ? CREATOR_BADGE_CATEGORIES[key] : null;
+}
+
+function cacheCreatorType(userId, creatorType) {
+  const k = verifiedCacheKey(userId);
+  if (!k) return;
+  creatorTypeCache[k] = normalizeCreatorType(creatorType);
+}
+
+function getCreatorTypeForUser(userId, handle) {
+  const k = verifiedCacheKey(userId);
+  if (k) {
+    if (profile && profile.id && verifiedCacheKey(profile.id) === k) {
+      return normalizeCreatorType(profile.creator_type);
+    }
+    if (Object.prototype.hasOwnProperty.call(creatorTypeCache, k)) {
+      return creatorTypeCache[k];
+    }
+    const ap = authorProfileFor(userId);
+    if (ap && Object.prototype.hasOwnProperty.call(ap, 'creator_type')) {
+      return normalizeCreatorType(ap.creator_type);
+    }
+  }
+  if (handle) {
+    const h = String(handle).replace(/^@/, '').toLowerCase();
+    if (profile && profile.handle && String(profile.handle).replace(/^@/, '').toLowerCase() === h) {
+      return normalizeCreatorType(profile.creator_type);
+    }
+    if (typeof creators !== 'undefined' && creators) {
+      const c = creators.find(x => String(x.handle || '').replace(/^@/, '').toLowerCase() === h);
+      if (c && Object.prototype.hasOwnProperty.call(c, 'creator_type')) {
+        return normalizeCreatorType(c.creator_type);
+      }
+    }
+  }
+  return null;
+}
+
+function creatorBadgeHTML(creatorType) {
+  const info = getCreatorBadgeInfo(creatorType);
+  if (!info) return '';
+  return '<span class="creator-badge" data-creator-type="' + escapeHtml(info.key) + '" title="' + escapeHtml(info.label) + '">'
+    + '<span class="creator-badge-icon">' + info.svg + '</span>'
+    + '<span class="creator-badge-label">' + escapeHtml(info.label) + '</span>'
+    + '</span>';
+}
+
+function syncCreatorBadgeSlot(slotEl) {
+  if (!slotEl) return;
+  const uid = slotEl.getAttribute('data-uid');
+  const handle = slotEl.getAttribute('data-handle');
+  const ct = getCreatorTypeForUser(uid, handle);
+  slotEl.innerHTML = ct ? creatorBadgeHTML(ct) : '';
+}
+
+function refreshAllCreatorBadgeSlots() {
+  if (typeof document === 'undefined' || !document.querySelectorAll) return;
+  document.querySelectorAll('.creator-badge-slot').forEach(syncCreatorBadgeSlot);
+}
+
+// A profile row changed in Supabase (dashboard flip of is_verified or creator_type):
 // update the cache, the local profile and the creators list, then
 // refill every visible badge in place.
 function handleProfilesRealtimeUpdate(row) {
   if (!row || !row.user_id) return;
   const isV = row.is_verified === true;
   cacheVerified(row.user_id, isV);
+  const hasCreatorTypeField = Object.prototype.hasOwnProperty.call(row, 'creator_type');
+  const uid = String(row.user_id).toLowerCase();
+  const cached = authorProfiles.get(uid);
+  const resolvedCreatorType = hasCreatorTypeField
+    ? normalizeCreatorType(row.creator_type)
+    : (cached && Object.prototype.hasOwnProperty.call(cached, 'creator_type') ? normalizeCreatorType(cached.creator_type) : null);
+  if (hasCreatorTypeField) {
+    cacheCreatorType(row.user_id, resolvedCreatorType);
+  }
   // Keep the author-profile cache in sync, so a name / avatar change
   // is reflected in every post header without a reload. A Realtime
   // INSERT also clears the "no profile" marker for a new author.
-  const uid = String(row.user_id).toLowerCase();
-  const cached = authorProfiles.get(uid);
-  if (cached !== undefined || row.username || row.display_name || row.full_name || row.avatar_url) {
+  if (cached !== undefined || row.username || row.display_name || row.full_name || row.avatar_url || hasCreatorTypeField) {
     authorProfiles.set(uid, {
       user_id: uid,
       username: (row.username || (cached && cached.username) || '').replace(/^@/, ''),
@@ -10769,17 +11043,25 @@ function handleProfilesRealtimeUpdate(row) {
       full_name: row.full_name || (cached && cached.full_name) || '',
       avatar_url: row.avatar_url !== undefined && row.avatar_url !== null ? (row.avatar_url || '') : (cached && cached.avatar_url) || '',
       is_verified: isV,
+      creator_type: resolvedCreatorType,
       profile_color: normalizeProfileColor(row.profile_color !== undefined && row.profile_color !== null ? row.profile_color : (cached && cached.profile_color)),
     });
     refreshAuthorNames(uid);
   }
   if (profile && profile.id && verifiedCacheKey(profile.id) === verifiedCacheKey(row.user_id)) {
     profile.is_verified = isV;
+    if (hasCreatorTypeField) {
+      profile.creator_type = resolvedCreatorType;
+      try { const p = dbPut('profile', { key: 'creator_type', val: resolvedCreatorType || '' }); if (p && p.catch) p.catch(function(){}); } catch (_) {}
+    }
     saveProfileLocalCache();
   }
   if (typeof creators !== 'undefined' && creators) {
     const c = creators.find(x => verifiedCacheKey(x.user_id) === verifiedCacheKey(row.user_id) || verifiedCacheKey(x.id) === verifiedCacheKey(row.user_id));
-    if (c) c.is_verified = isV;
+    if (c) {
+      c.is_verified = isV;
+      if (hasCreatorTypeField) c.creator_type = resolvedCreatorType;
+    }
   }
   // Profile color: the same live update — the changed user's own color.
   if (row.profile_color !== undefined && row.profile_color !== null) {
@@ -10799,6 +11081,7 @@ function handleProfilesRealtimeUpdate(row) {
     }
   }
   refreshAllVerifiedBadgeSlots();
+  refreshAllCreatorBadgeSlots();
   if (profile && profile.id && verifiedCacheKey(profile.id) === verifiedCacheKey(row.user_id) && isV) {
     maybeShowVerifyConfirmPopup(true);
   }
@@ -12709,7 +12992,7 @@ async function loadCreatorsFromSupabase() {
   try {
     const { data, error } = await supabaseClient
       .from('profiles')
-      .select('user_id, id, display_name, full_name, username, avatar_url, bio, email, updated_at, is_verified, profile_color')
+      .select('user_id, id, display_name, full_name, username, avatar_url, bio, email, updated_at, is_verified, creator_type, profile_color')
       .order('updated_at', { ascending: false });
 
     if (error) {
@@ -12746,6 +13029,7 @@ async function loadCreatorsFromSupabase() {
         const name = p.display_name || p.full_name || p.username || authorFallbackHandle(uid);
         const displayHandle = p.username ? p.username.replace(/^@/, '') : ((p.display_name || p.full_name) ? (p.display_name || p.full_name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20) : authorFallbackHandle(uid));
 
+        const ct = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(p.creator_type) : null;
         realCreators.push({
           id: uid || displayHandle,
           user_id: uid,
@@ -12755,13 +13039,17 @@ async function loadCreatorsFromSupabase() {
           avatar_url: p.avatar_url || '',
           bio: p.bio || '',
           is_verified: p.is_verified === true,
+          creator_type: ct,
           profile_color: normalizeProfileColor(p.profile_color),
           followers: 'Creator'
         });
       });
 
       creators = realCreators;
-      creators.forEach(c => cacheVerified(c.user_id || c.id, c.is_verified === true));
+      creators.forEach(c => {
+        cacheVerified(c.user_id || c.id, c.is_verified === true);
+        if (typeof cacheCreatorType === 'function') cacheCreatorType(c.user_id || c.id, c.creator_type || null);
+      });
     }
   } catch(err) {
     console.error('loadCreatorsFromSupabase exception:', err);
@@ -13538,14 +13826,15 @@ async function openOtherUserProfile(uid, handleHint) {
     if (supabaseClient) {
       let profQuery = null;
       if (resolvedUid) {
-        profQuery = supabaseClient.from('profiles').select('user_id, display_name, full_name, username, avatar_url, bio, is_verified, profile_color').eq('user_id', String(resolvedUid)).maybeSingle();
+        profQuery = supabaseClient.from('profiles').select('user_id, display_name, full_name, username, avatar_url, bio, is_verified, creator_type, profile_color').eq('user_id', String(resolvedUid)).maybeSingle();
       } else if (cleanHandle) {
-        profQuery = supabaseClient.from('profiles').select('user_id, display_name, full_name, username, avatar_url, bio, is_verified, profile_color').eq('username', cleanHandle).maybeSingle();
+        profQuery = supabaseClient.from('profiles').select('user_id, display_name, full_name, username, avatar_url, bio, is_verified, creator_type, profile_color').eq('username', cleanHandle).maybeSingle();
       }
       if (profQuery) {
         const { data: pRow } = await profQuery;
         if (pRow) {
           resolvedUid = pRow.user_id ? String(pRow.user_id) : resolvedUid;
+          const pCreatorType = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(pRow.creator_type) : null;
           prof = {
             user_id: resolvedUid,
             username: (pRow.username || cleanHandle || '').replace(/^@/, ''),
@@ -13554,11 +13843,13 @@ async function openOtherUserProfile(uid, handleHint) {
             avatar_url: pRow.avatar_url || '',
             bio: pRow.bio || '',
             is_verified: pRow.is_verified === true,
+            creator_type: pCreatorType,
             profile_color: normalizeProfileColor(pRow.profile_color)
           };
           if (resolvedUid) {
             authorProfiles.set(resolvedUid.toLowerCase(), prof);
             cacheVerified(resolvedUid, prof.is_verified);
+            if (typeof cacheCreatorType === 'function') cacheCreatorType(resolvedUid, pCreatorType);
           }
         }
       }
@@ -13594,6 +13885,9 @@ async function openOtherUserProfile(uid, handleHint) {
     const uAvatar = (prof && prof.avatar_url) || avatarUrlForUserId(resolvedUid, uHandle) || '';
     const uBio = (prof && prof.bio) || '';
     const uVerified = (prof && prof.is_verified === true) || isUserVerified(resolvedUid) || isHandleVerified(uHandle);
+    const uCreatorType = (prof && Object.prototype.hasOwnProperty.call(prof, 'creator_type'))
+      ? normalizeCreatorType(prof.creator_type)
+      : getCreatorTypeForUser(resolvedUid, uHandle);
 
     activeOtherProfileCtx = {
       uid: resolvedUid ? String(resolvedUid) : '',
@@ -13610,6 +13904,7 @@ async function openOtherUserProfile(uid, handleHint) {
       + '<div class="op-head-left">'
       + '<h1 class="op-name-row"><span class="op-name-text" id="other-profile-display-name">' + escapeHtml(displayShown) + '</span>' + verifiedBadgeSlotHTML(resolvedUid, uVerified, uHandle, true) + '</h1>'
       + '<div class="op-handle" id="other-profile-handle">@' + escapeHtml(activeOtherProfileCtx.handle) + '</div>'
+      + '<div class="creator-badge-slot" id="other-profile-creator-badge" data-uid="' + escapeHtml(resolvedUid || '') + '" data-handle="' + escapeHtml(activeOtherProfileCtx.handle || '') + '">' + creatorBadgeHTML(uCreatorType) + '</div>'
       + '<div class="op-stats">'
       + '<div class="op-stat"><div class="op-stat-num">' + fmtN(followingCount) + '</div><div class="op-stat-label">Following</div></div>'
       + '<div class="op-stat"><div class="op-stat-num" id="other-stat-followers" data-raw-count="' + followerCount + '">' + fmtN(followerCount) + '</div><div class="op-stat-label">Followers</div></div>'
@@ -13626,6 +13921,7 @@ async function openOtherUserProfile(uid, handleHint) {
 
     hydrateAvatars(body);
     refreshAllVerifiedBadgeSlots();
+    if (typeof refreshAllCreatorBadgeSlots === 'function') refreshAllCreatorBadgeSlots();
 
     const mount = document.getElementById('other-profile-grid-mount');
     if (mount) {
@@ -17102,6 +17398,7 @@ async function openLikesList(postId) {
           profData.forEach(p => {
             if (!p || !p.user_id) return;
             const uidLower = String(p.user_id).toLowerCase();
+            const ct = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(p.creator_type) : null;
             const entry = {
               user_id: uidLower,
               username: (p.username || '').replace(/^@/, ''),
@@ -17109,11 +17406,13 @@ async function openLikesList(postId) {
               full_name: p.full_name || '',
               avatar_url: p.avatar_url || '',
               is_verified: p.is_verified === true,
+              creator_type: ct,
               profile_color: normalizeProfileColor(p.profile_color),
             };
             profileByUid[uidLower] = entry;
             authorProfiles.set(uidLower, entry);
             cacheVerified(uidLower, entry.is_verified);
+            if (typeof cacheCreatorType === 'function') cacheCreatorType(uidLower, ct);
           });
         }
       }
