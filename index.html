@@ -5410,6 +5410,11 @@ let supabaseClient = null;
 // Singleton auth readiness lifecycle state (declared before boot() to avoid any TDZ issues)
 let supabaseInitPromise = null;
 let supabaseInitDone = false;
+let authSessionResolved = false;
+let authSessionWaiters = [];
+let activeSessionBootstrapUid = null;
+let activeSessionBootstrapPromise = null;
+let lastSessionBootstrapAt = 0;
 let authStateSubscription = null;
 let pendingGoogleSignIn = false;
 let googleSignInInFlight = false;
@@ -5417,6 +5422,43 @@ let currentAuthUser = null;
 let currentPendingEmail = '';
 let setupAvatarFile = null;
 let editAvatarFile = null;
+
+function hasIncomingOAuthParams() {
+  try {
+    const h = window.location.hash || '';
+    const s = window.location.search || '';
+    return h.includes('access_token') || h.includes('refresh_token') || s.includes('code=');
+  } catch (_) {
+    return false;
+  }
+}
+
+function markAuthSessionResolved(user) {
+  authSessionResolved = true;
+  if (authSessionWaiters.length) {
+    const waiters = authSessionWaiters.splice(0, authSessionWaiters.length);
+    waiters.forEach(resolve => { try { resolve(user || currentAuthUser || null); } catch (_) {} });
+  }
+}
+
+async function waitForSessionRestore(timeoutMs = 5000) {
+  if (authSessionResolved) return currentAuthUser;
+  const authReady = ensureAuthReady();
+  const waitSession = new Promise(resolve => {
+    if (authSessionResolved) { resolve(currentAuthUser); return; }
+    authSessionWaiters.push(resolve);
+  });
+  let timer = null;
+  try {
+    await Promise.race([
+      Promise.allSettled([authReady, waitSession]),
+      new Promise(resolve => { timer = setTimeout(resolve, timeoutMs); })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  return currentAuthUser;
+}
 
 // Create the Supabase client from the built-in config (the URL + anon
 // key are hardcoded in the page, so there is never a reason to wait
@@ -5447,7 +5489,7 @@ function ensureSupabaseClient(force) {
 }
 
 function ensureAuthReady() {
-  if (supabaseInitDone && supabaseClient) {
+  if (supabaseInitDone && supabaseClient && authSessionResolved) {
     return Promise.resolve(supabaseClient);
   }
   if (!supabaseInitPromise) {
@@ -5865,9 +5907,10 @@ hydrateProfileFromLocalCache();
 if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLocalCache();
 
 (async () => {
-  // Attach push listeners first, so a notification tap that
-  // cold-started the app is never missed.
+  // Attach push listeners and start Supabase session restoration IMMEDIATELY
+  // in parallel with IndexedDB initialization so reload/reopen restores auth fast.
   attachPushNotificationListeners();
+  const authReadyPromise = ensureAuthReady();
   try {
     await openDB();
     storageOk = true;
@@ -5911,25 +5954,34 @@ if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLoca
   setupFeedTopbarScroll();
   goPage('home', document.getElementById('nav-home'));
 
-  // Non-blocking auth + network sync: UI is already visible above.
-  await ensureAuthReady();
+  // Wait for authoritative session restoration before running signed-in/guest loads.
+  await authReadyPromise;
+  await waitForSessionRestore();
   switchChatThreadsForCurrentUser();
   applyProfile();
-  await Promise.allSettled([
-    loadPostsFromSupabase(),
-    loadCreatorsFromSupabase()
-  ]);
-  await retryPendingPostUploads();
-  subscribeToPostsRealtime();
-  subscribeToProfilesRealtime();
+  if (currentAuthUser) {
+    await bootstrapAuthenticatedSession(currentAuthUser);
+  } else {
+    await Promise.allSettled([
+      loadPostsFromSupabase(),
+      loadCreatorsFromSupabase()
+    ]);
+    await retryPendingPostUploads();
+    subscribeToPostsRealtime();
+    subscribeToProfilesRealtime();
+  }
   applyForYouRanking();
   buildFeed();
+  renderHomeStories();
+  renderHomeFeed();
   renderCreators();
   renderDiscover();
   renderInbox();
   renderChatThreads();
-  loadUserChatThreadsFromSupabase();
-  subscribeToRealtimeChat();
+  if (!currentAuthUser) {
+    loadUserChatThreadsFromSupabase();
+    subscribeToRealtimeChat();
+  }
   startChatPolling();
   setupPushNotifications();
 })();
@@ -6401,6 +6453,54 @@ function createLocalSupabaseAdapter() {
   };
 }
 
+function bootstrapAuthenticatedSession(user, force) {
+  if (!user || !user.id) return Promise.resolve();
+  const uid = String(user.id);
+  if (!force && activeSessionBootstrapUid === uid) {
+    if (activeSessionBootstrapPromise) return activeSessionBootstrapPromise;
+    if (Date.now() - lastSessionBootstrapAt < 5000) return Promise.resolve();
+  }
+  activeSessionBootstrapUid = uid;
+  lastSessionBootstrapAt = Date.now();
+  const run = (async () => {
+    try {
+      flushPendingPushToken();
+      switchChatThreadsForCurrentUser();
+      updateAuthStatusUI();
+      if (chatRealtimeChannel && supabaseClient) {
+        try { supabaseClient.removeChannel(chatRealtimeChannel); } catch (_) {}
+        chatRealtimeChannel = null;
+      }
+      subscribeToRealtimeChat();
+      closeAuthPage();
+
+      await Promise.allSettled([
+        loadUserProfileFromSupabase(uid),
+        refreshBanState(),
+        loadFollowedUserIds().then(() => loadStoryBar()),
+        loadCreatorsFromSupabase(),
+        loadPostsFromSupabase()
+      ]);
+
+      subscribeToBanRealtime(uid);
+      subscribeToPostsRealtime();
+      subscribeToProfilesRealtime();
+      loadUserChatThreadsFromSupabase();
+      await retryPendingPostUploads();
+      renderHomeStories();
+      renderHomeFeed();
+    } catch (err) {
+      console.warn('bootstrapAuthenticatedSession note:', err);
+    } finally {
+      if (activeSessionBootstrapPromise === run) {
+        activeSessionBootstrapPromise = null;
+      }
+    }
+  })();
+  activeSessionBootstrapPromise = run;
+  return run;
+}
+
 function attachAuthStateListener() {
   if (!supabaseClient || !supabaseClient.auth || typeof supabaseClient.auth.onAuthStateChange !== 'function') return;
   if (authStateSubscription && typeof authStateSubscription.unsubscribe === 'function') {
@@ -6411,36 +6511,28 @@ function attachAuthStateListener() {
     console.log('Supabase Auth Event:', event, session?.user?.id);
     if (session && session.user) {
       currentAuthUser = session.user;
-      // A push token saved while signed out now belongs to this user.
-      flushPendingPushToken();
-      switchChatThreadsForCurrentUser();
-      // Fresh Realtime join with the new login token, so the channel
-      // is authenticated as this user from the start.
-      if (chatRealtimeChannel) {
-        try { supabaseClient.removeChannel(chatRealtimeChannel); } catch (_) {}
-        chatRealtimeChannel = null;
-      }
-      subscribeToRealtimeChat();
-      closeAuthPage();
-      await loadUserProfileFromSupabase(session.user.id);
-      // Ban check on login / refresh / app open (server-time RPC),
-      // plus a Realtime subscription so an admin ban lands instantly.
-      await refreshBanState();
-      subscribeToBanRealtime(session.user.id);
-      await loadCreatorsFromSupabase();
-      loadUserChatThreadsFromSupabase();
-      await loadPostsFromSupabase();
-      await retryPendingPostUploads();
-      subscribeToPostsRealtime();
-      subscribeToProfilesRealtime();
+      markAuthSessionResolved(currentAuthUser);
+      updateAuthStatusUI();
+      await bootstrapAuthenticatedSession(session.user);
     } else {
+      // Ignore transient null INITIAL_SESSION while an incoming OAuth URL redirect
+      // is still being processed, or before initial getSession() settles.
+      if (event === 'INITIAL_SESSION' && (hasIncomingOAuthParams() || !authSessionResolved)) {
+        return;
+      }
+      if (event === 'SIGNED_OUT') {
+        activeSessionBootstrapUid = null;
+        activeSessionBootstrapPromise = null;
+        lastSessionBootstrapAt = 0;
+      }
       // Only clear the inbox if a real account was active. Anonymous /
       // demo mode keeps the shared key untouched.
       const wasLoggedIn = chatThreadsKey !== CHAT_THREADS_LEGACY_KEY;
       currentAuthUser = null;
+      markAuthSessionResolved(null);
       applyBanState(null);
       unsubscribeBanRealtime();
-      if (wasLoggedIn) {
+      if (wasLoggedIn && event === 'SIGNED_OUT') {
         chatThreads = [];
         activeChatThreadId = null;
         activeChatRecipient = null;
@@ -6449,85 +6541,90 @@ function attachAuthStateListener() {
         renderChatThreads();
       }
       updateAuthStatusUI();
-      await loadCreatorsFromSupabase();
-      await loadPostsFromSupabase();
+      if (event === 'SIGNED_OUT') {
+        await Promise.allSettled([
+          loadCreatorsFromSupabase(),
+          loadPostsFromSupabase(),
+          loadStoryBar()
+        ]);
+      }
     }
   });
   authStateSubscription = data && data.subscription ? data.subscription : null;
 }
 
-async function initSupabase() {
-  // The client is created FIRST from the built-in config, so the auth
-  // service is available immediately while remote config/session settle.
-  ensureSupabaseClient();
-
+async function refreshRemoteConfigInBackground() {
   try {
-    // Refresh the config with a short timeout; only re-create the client
-    // if the server actually reports different credentials.
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => { try { controller && controller.abort(); } catch (_) {} }, 1500);
     try {
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = setTimeout(() => { try { controller && controller.abort(); } catch (_) {} }, 1500);
-      try {
-        const res = await Promise.race([
-          fetch('/api/config', controller ? { signal: controller.signal } : undefined),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Config timeout')), 1500))
-        ]);
-        if (res && res.ok) {
-          const data = await res.json();
-          if (data && data.supabaseUrl && data.supabaseAnonKey && (data.supabaseUrl !== supabaseConfig.url || data.supabaseAnonKey !== supabaseConfig.anonKey)) {
-            supabaseConfig.url = data.supabaseUrl;
-            supabaseConfig.anonKey = data.supabaseAnonKey;
-            supabaseConfig.configured = true;
-            ensureSupabaseClient(true);
+      const res = await Promise.race([
+        fetch('/api/config', controller ? { signal: controller.signal } : undefined),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Config timeout')), 1500))
+      ]);
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && data.supabaseUrl && data.supabaseAnonKey && (data.supabaseUrl !== supabaseConfig.url || data.supabaseAnonKey !== supabaseConfig.anonKey)) {
+          supabaseConfig.url = data.supabaseUrl;
+          supabaseConfig.anonKey = data.supabaseAnonKey;
+          supabaseConfig.configured = true;
+          ensureSupabaseClient(true);
+          attachAuthStateListener();
+          if (supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.getSession === 'function') {
+            const { data: sData } = await supabaseClient.auth.getSession();
+            if (sData && sData.session && sData.session.user) {
+              currentAuthUser = sData.session.user;
+              updateAuthStatusUI();
+              await bootstrapAuthenticatedSession(currentAuthUser);
+            }
           }
         }
-      } finally {
-        clearTimeout(timer);
       }
-    } catch(e) {
-      console.warn('Could not read /api/config', e);
+    } finally {
+      clearTimeout(timer);
     }
+  } catch (e) {
+    console.warn('Could not read /api/config', e);
+  }
+}
 
-    // Fallback to local storage if config was stored
+async function initSupabase() {
+  // Create client & attach auth listener IMMEDIATELY so stored session restoration
+  // begins right away without waiting for remote /api/config.
+  ensureSupabaseClient();
+  attachAuthStateListener();
+
+  // Start non-blocking config sync in parallel; only swaps client if URL/key differs.
+  refreshRemoteConfigInBackground();
+
+  try {
+    // Fallback to local storage if built-in config was somehow empty
     if (!supabaseConfig.url) {
       supabaseConfig.url = localStorage.getItem('reelflow_supabase_url') || '';
       supabaseConfig.anonKey = localStorage.getItem('reelflow_supabase_anon_key') || '';
       if (supabaseConfig.url && supabaseConfig.anonKey) {
         supabaseConfig.configured = true;
         ensureSupabaseClient(true);
+        attachAuthStateListener();
       }
     }
 
-    // Attach a single deduplicated auth listener on the active client
-    attachAuthStateListener();
-
-    // Check if app was opened directly with OAuth tokens in URL (e.g. from Google redirect)
-    const hasIncomingTokens = window.location.hash.includes('access_token') ||
-                              window.location.hash.includes('refresh_token') ||
-                              window.location.search.includes('code=');
-
-    if (hasIncomingTokens) {
+    if (hasIncomingOAuthParams()) {
       console.log('🔗 Incoming OAuth tokens detected in URL on boot, restoring session...');
       await handleOAuthCallback(window.location.href);
     } else if (supabaseClient && supabaseClient.auth) {
-      // Check existing authenticated session
       const { data: sessionData } = await supabaseClient.auth.getSession();
       if (sessionData && sessionData.session && sessionData.session.user) {
         currentAuthUser = sessionData.session.user;
-        await loadUserProfileFromSupabase(currentAuthUser.id);
-        await refreshBanState();
-        subscribeToBanRealtime(currentAuthUser.id);
-        await loadCreatorsFromSupabase();
-        // NOTE: threads are NOT loaded here on purpose. The app boot
-        // sequence loads them after switchChatThreadsForCurrentUser(),
-        // so the per-account switch can migrate the old shared key first.
-        // Loading here would filter + save over the shared key before
-        // the other accounts' threads could be moved aside.
+        markAuthSessionResolved(currentAuthUser);
+        updateAuthStatusUI();
+        await bootstrapAuthenticatedSession(currentAuthUser);
       }
     }
   } catch(err) {
     console.warn('Auth session check note:', err);
   } finally {
+    markAuthSessionResolved(currentAuthUser);
     if (supabaseClient) {
       supabaseInitDone = true;
     } else {
@@ -6812,6 +6909,10 @@ function updateAuthStatusUI() {
     if (chipDot) chipDot.className = 'auth-status-dot';
     if (chipText) chipText.textContent = '@' + (profile.handle || 'me');
     if (logoutBtn) logoutBtn.style.display = 'flex';
+  } else if (!authSessionResolved && typeof hasActiveSupabaseAuthTokenInStorage === 'function' && hasActiveSupabaseAuthTokenInStorage() && profile && profile.handle && profile.handle !== 'user') {
+    if (chipDot) chipDot.className = 'auth-status-dot';
+    if (chipText) chipText.textContent = '@' + profile.handle;
+    if (logoutBtn) logoutBtn.style.display = 'none';
   } else {
     if (chipDot) chipDot.className = 'auth-status-dot signed-out';
     if (chipText) chipText.textContent = 'Sign In';
@@ -6819,7 +6920,10 @@ function updateAuthStatusUI() {
   }
 }
 
-function handleAuthTopBarClick() {
+async function handleAuthTopBarClick() {
+  if (!currentAuthUser && !authSessionResolved) {
+    await waitForSessionRestore();
+  }
   if (currentAuthUser) {
     openEditProfile();
   } else {
@@ -6875,7 +6979,14 @@ function openAuthPage() {
   if (succBox) { succBox.style.display = 'none'; succBox.textContent = ''; }
   const readyPromise = ensureAuthReady();
   syncAuthButtonState();
-  if (!supabaseInitDone) {
+  if (!authSessionResolved) {
+    waitForSessionRestore().then(user => {
+      syncAuthButtonState();
+      if (user) closeAuthPage();
+    }).catch(() => {
+      syncAuthButtonState();
+    });
+  } else if (!supabaseInitDone) {
     readyPromise.then(() => {
       syncAuthButtonState();
     }).catch(() => {
@@ -7010,6 +7121,7 @@ async function handleOAuthCallback(rawUrl) {
 
     if (sessionUser) {
       currentAuthUser = sessionUser;
+      markAuthSessionResolved(currentAuthUser);
       closeAuthPage();
       showToast('Signed in successfully with Google 🎉');
 
@@ -9026,6 +9138,9 @@ async function handleBannedLogout() {
       await supabaseClient.auth.signOut();
     }
   } catch (_) {}
+  activeSessionBootstrapUid = null;
+  activeSessionBootstrapPromise = null;
+  lastSessionBootstrapAt = 0;
   currentAuthUser = null;
   latestBanProfileRow = null;
   if (typeof profile !== 'undefined' && profile) {
@@ -9635,7 +9750,10 @@ function renderProfileCooldownUI() {
   }
 }
 
-function openEditProfile() {
+async function openEditProfile() {
+  if (!currentAuthUser && !authSessionResolved) {
+    await waitForSessionRestore();
+  }
   if (!currentAuthUser) {
     openAuthModal();
     return;
@@ -9803,6 +9921,9 @@ async function handleSignOut() {
   if (supabaseClient) {
     await supabaseClient.auth.signOut();
   }
+  activeSessionBootstrapUid = null;
+  activeSessionBootstrapPromise = null;
+  lastSessionBootstrapAt = 0;
   currentAuthUser = null;
   profile.id = null;
   profile.name = 'Sign In';
@@ -11446,8 +11567,11 @@ function toggleMute() {
 
 // ═══════════════════════════════════════════════════════
 //  VIDEO UPLOAD (With Custom Thumbnail & Preview)
-function openUpload() {
+async function openUpload() {
   if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return; }
+  if (!currentAuthUser && !authSessionResolved) {
+    await waitForSessionRestore();
+  }
   if (!currentAuthUser) {
     showToast('Please sign in to upload videos');
     openAuthModal();
@@ -11760,6 +11884,7 @@ async function loadMyVideosForProfile() {
   return changed;
 }
 
+let postsLoadInFlight = null;
 async function loadPostsFromSupabase() {
   if (!supabaseClient) {
     isLoadingHomeFeed = false;
@@ -11768,62 +11893,70 @@ async function loadPostsFromSupabase() {
     renderProfileGrid();
     return;
   }
+  if (postsLoadInFlight) return postsLoadInFlight;
   isLoadingHomeFeed = true;
-  try {
-    const { data, error } = await supabaseClient
-      .from('posts')
-      .select('*')
-      .order('created_at', { ascending: false });
+  const run = (async () => {
+    try {
+      const { data, error } = await supabaseClient
+        .from('posts')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-    if (error) {
-      console.warn('loadPostsFromSupabase note:', error.message);
-      return;
-    }
-
-    if (data && Array.isArray(data) && data.length > 0) {
-      const myId = currentAuthUser ? String(currentAuthUser.id).toLowerCase() : (profile.id ? String(profile.id).toLowerCase() : null);
-      const authorIds = [...new Set(data.map(p => p.user_id).filter(Boolean))];
-      // Race profile metadata for only 200ms so videos render and begin buffering immediately;
-      // remaining author metadata hydrates asynchronously via refreshAuthorNames().
-      const authorLoadPromise = loadAuthorProfiles(authorIds).then(() => {
-        authorIds.forEach(id => refreshAuthorNames(id));
-      }).catch(() => {});
-      try {
-        await Promise.race([
-          authorLoadPromise,
-          new Promise(r => setTimeout(r, 200))
-        ]);
-      } catch (_) {}
-      const dbVids = data.filter(p => p.video_url).map(p => mapPostToVideo(p, myId));
-
-      const merged = mergeDbVideosInto(videos, dbVids);
-      if (merged.length !== videos.length) {
-        const currentId = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
-        videos = merged;
-        saveFeedPostsCache(videos);
-        rebuildFeedPreservingPosition(currentId);
-        renderProfileGrid();
-      } else {
-        saveFeedPostsCache(videos);
+      if (error) {
+        console.warn('loadPostsFromSupabase note:', error.message);
+        return;
       }
-      authorIds.forEach(id => refreshAuthorNames(id));
+
+      if (data && Array.isArray(data) && data.length > 0) {
+        const myId = currentAuthUser ? String(currentAuthUser.id).toLowerCase() : (profile.id ? String(profile.id).toLowerCase() : null);
+        const authorIds = [...new Set(data.map(p => p.user_id).filter(Boolean))];
+        // Race profile metadata for only 200ms so videos render and begin buffering immediately;
+        // remaining author metadata hydrates asynchronously via refreshAuthorNames().
+        const authorLoadPromise = loadAuthorProfiles(authorIds).then(() => {
+          authorIds.forEach(id => refreshAuthorNames(id));
+        }).catch(() => {});
+        try {
+          await Promise.race([
+            authorLoadPromise,
+            new Promise(r => setTimeout(r, 200))
+          ]);
+        } catch (_) {}
+        const dbVids = data.filter(p => p.video_url).map(p => mapPostToVideo(p, myId));
+
+        const merged = mergeDbVideosInto(videos, dbVids);
+        if (merged.length !== videos.length) {
+          const currentId = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
+          videos = merged;
+          saveFeedPostsCache(videos);
+          rebuildFeedPreservingPosition(currentId);
+          renderProfileGrid();
+        } else {
+          saveFeedPostsCache(videos);
+        }
+        authorIds.forEach(id => refreshAuthorNames(id));
+      }
+      isLoadingHomeFeed = false;
+      isLoadingProfileVideos = false;
+      renderHomeFeed();
+      renderProfileGrid();
+      await Promise.allSettled([
+        loadEngagementForVideos(),
+        loadFollowedUserIds()
+      ]);
+    } catch(err) {
+      console.warn('loadPostsFromSupabase error:', err);
+    } finally {
+      isLoadingHomeFeed = false;
+      isLoadingProfileVideos = false;
+      postsLoadInFlight = null;
+      renderHomeFeed();
+      renderProfileGrid();
     }
-    isLoadingHomeFeed = false;
-    isLoadingProfileVideos = false;
-    renderHomeFeed();
-    renderProfileGrid();
-    await Promise.allSettled([
-      loadEngagementForVideos(),
-      loadFollowedUserIds()
-    ]);
-  } catch(err) {
-    console.warn('loadPostsFromSupabase error:', err);
-  } finally {
-    isLoadingHomeFeed = false;
-    isLoadingProfileVideos = false;
-  }
-  // A follow notification tapped before posts loaded waits here.
-  tryOpenFollowerFromNotification();
+    // A follow notification tapped before posts loaded waits here.
+    tryOpenFollowerFromNotification();
+  })();
+  postsLoadInFlight = run;
+  return run;
 }
 
 // Smooth Real-Time Upload Progress Tracker
@@ -13113,6 +13246,7 @@ async function loadFollowedUserIds() {
 async function followUser(event, uid) {
   if (event && event.stopPropagation) event.stopPropagation();
   if (!uid) return;
+  if (!currentAuthUser && !authSessionResolved) await waitForSessionRestore();
   const me = currentFollowUserId();
   if (!me) { showToast('Sign in to follow'); return; }
   if (isOwnFollowUid(uid)) return; // never follow your own account
@@ -13739,6 +13873,7 @@ function onOtherFollowBtnClick() {
 async function performOtherProfileFollowToggle() {
   const uid = activeOtherProfileCtx && activeOtherProfileCtx.uid;
   if (!uid) return;
+  if (!currentAuthUser && !authSessionResolved) await waitForSessionRestore();
   const me = currentFollowUserId();
   if (!me) { showToast('Sign in to follow'); return; }
   if (isOwnFollowUid(uid)) return;
@@ -15484,8 +15619,11 @@ function onYourStoryTap() {
   if (myActiveStories.some(s => isStoryActive(s))) { openMyStory(); return; }
   openStoryPicker();
 }
-function openStoryPicker(e) {
+async function openStoryPicker(e) {
   if (e && e.stopPropagation) e.stopPropagation();
+  if (!currentAuthUser && !authSessionResolved) {
+    await waitForSessionRestore();
+  }
   if (!storyBackendReady()) {
     showToast(supabaseClient && supabaseClient.isLocalAdapter ? 'Stories need a connection to the server. Try again later.' : 'Sign in to add a story');
     return;
@@ -15598,6 +15736,9 @@ async function uploadStoryImage(file) {
 async function shareVideoToStory(postId) {
   if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return null; }
   if (!postId) { showToast('No video selected'); return null; }
+  if (!currentAuthUser && !authSessionResolved) {
+    await waitForSessionRestore();
+  }
   if (!storyBackendReady()) {
     showToast(supabaseClient && supabaseClient.isLocalAdapter ? 'Stories need a connection to the server. Try again later.' : 'Sign in to share to your story');
     return null;
@@ -16079,6 +16220,7 @@ async function recordStoryView(s) {
 async function toggleStoryLike() {
   const s = currentStory();
   if (!s) return;
+  if (!currentAuthUser && !authSessionResolved) await waitForSessionRestore();
   if (!storyBackendReady()) { showToast('Sign in to like stories'); return; }
   const id = String(s.id);
   const me = storyMyId();
@@ -16158,6 +16300,7 @@ async function addStoryComment() {
   const text = String(input.value || '').trim();
   if (!text) return false;
   if (text.length > 300) { showToast('Comment is too long (max 300)'); return false; }
+  if (!currentAuthUser && !authSessionResolved) await waitForSessionRestore();
   if (!storyBackendReady()) { showToast('Sign in to comment'); return false; }
   try {
     const { error } = await supabaseClient.from('story_comments').insert({
@@ -17466,6 +17609,7 @@ async function openNotifications() {
   document.getElementById('notif-modal').classList.add('open');
   if (!list) return;
   list.innerHTML = '<div class="notif-empty">Loading…</div>';
+  if (!currentAuthUser && !authSessionResolved) await waitForSessionRestore();
   if (!supabaseClient || !currentAuthUser) {
     list.innerHTML = '<div class="notif-empty">Sign in to see notifications.</div>';
     return;
