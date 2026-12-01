@@ -11885,6 +11885,63 @@ async function loadMyVideosForProfile() {
 }
 
 let postsLoadInFlight = null;
+let postsLoadInFlightUid = '';
+// Home feed fetch guard: a posts request that never answers (slow
+// phone network, or the auth session still restoring in the WebView)
+// used to leave Home on the dark skeletons forever, and every later
+// load joined that same stuck request. Each attempt now has a time
+// limit; after the first, the public posts list is read straight from
+// the REST endpoint with the public key, which does not wait on the
+// login session. Read-only: nothing is written or deleted.
+const HOME_POSTS_FETCH_TIMEOUT_MS = 10000;
+const HOME_POSTS_FETCH_ATTEMPTS = 3;
+function withHomeFetchTimeout(promise, ms) {
+  let timer = null;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('posts fetch timeout')), ms); })
+  ]).finally(() => { if (timer) clearTimeout(timer); });
+}
+async function fetchPostsRowsDirect() {
+  if (typeof fetch !== 'function' || !supabaseConfig || !supabaseConfig.url || !supabaseConfig.anonKey) {
+    return { data: null, error: { message: 'direct posts fetch unavailable' } };
+  }
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => { try { controller && controller.abort(); } catch (_) {} }, HOME_POSTS_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(String(supabaseConfig.url).replace(/\/+$/, '') + '/rest/v1/posts?select=*&order=created_at.desc', {
+      headers: { apikey: supabaseConfig.anonKey, Authorization: 'Bearer ' + supabaseConfig.anonKey, Accept: 'application/json' },
+      signal: controller ? controller.signal : undefined
+    });
+    if (!res.ok) return { data: null, error: { message: 'posts HTTP ' + res.status } };
+    return { data: await res.json(), error: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function fetchPostsRowsWithRetry() {
+  let last = { data: null, error: { message: 'posts not loaded' } };
+  for (let attempt = 1; attempt <= HOME_POSTS_FETCH_ATTEMPTS; attempt++) {
+    try {
+      if (attempt === 1 || supabaseClient.isLocalAdapter) {
+        last = await withHomeFetchTimeout(
+          supabaseClient.from('posts').select('*').order('created_at', { ascending: false }),
+          HOME_POSTS_FETCH_TIMEOUT_MS
+        );
+      } else {
+        last = await fetchPostsRowsDirect();
+      }
+      if (last && !last.error) return last;
+      console.warn('posts fetch attempt ' + attempt + ' note:', last && last.error && last.error.message);
+    } catch (e) {
+      last = { data: null, error: { message: (e && e.message) || String(e) } };
+      console.warn('posts fetch attempt ' + attempt + ' note:', last.error.message);
+    }
+    if (attempt < HOME_POSTS_FETCH_ATTEMPTS) await new Promise(r => setTimeout(r, 1000 * attempt));
+  }
+  return last;
+}
+
 async function loadPostsFromSupabase() {
   if (!supabaseClient) {
     isLoadingHomeFeed = false;
@@ -11893,14 +11950,22 @@ async function loadPostsFromSupabase() {
     renderProfileGrid();
     return;
   }
-  if (postsLoadInFlight) return postsLoadInFlight;
+  const loadUid = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id) : '';
+  if (postsLoadInFlight) {
+    // Session became ready while a guest load was still running: run one
+    // fresh load for the signed-in user right after it, instead of
+    // silently reusing the guest result.
+    if (postsLoadInFlightUid !== loadUid) {
+      const prev = postsLoadInFlight;
+      return prev.catch(() => {}).then(() => loadPostsFromSupabase());
+    }
+    return postsLoadInFlight;
+  }
   isLoadingHomeFeed = true;
+  postsLoadInFlightUid = loadUid;
   const run = (async () => {
     try {
-      const { data, error } = await supabaseClient
-        .from('posts')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const { data, error } = await fetchPostsRowsWithRetry();
 
       if (error) {
         console.warn('loadPostsFromSupabase note:', error.message);
