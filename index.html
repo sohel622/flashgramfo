@@ -14,11 +14,11 @@
   <link rel="dns-prefetch" href="https://res.cloudinary.com">
   <link rel="preconnect" href="https://gxoajbncfpwhisehvbcf.supabase.co" crossorigin>
   <link rel="dns-prefetch" href="https://gxoajbncfpwhisehvbcf.supabase.co">
-  <!-- Supabase JS Client (CDN with local fallback) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Supabase JS Client (bundled copy first, CDN fallback) -->
+  <script src="vendor/supabase.js"></script>
   <script>
     if (!window.supabase) {
-      document.write('<script src="/vendor/supabase.js"><\\/script>');
+      document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
     }
   </script>
   <style>
@@ -5441,8 +5441,13 @@ function markAuthSessionResolved(user) {
   }
 }
 
-async function waitForSessionRestore(timeoutMs = 5000) {
+async function waitForSessionRestore(timeoutMs) {
   if (authSessionResolved) return currentAuthUser;
+  // A login saved on this phone gets more time to restore (slow network
+  // on open), so the app never falls back to "signed out" too early.
+  if (typeof timeoutMs !== 'number') {
+    timeoutMs = (typeof hasActiveSupabaseAuthTokenInStorage === 'function' && hasActiveSupabaseAuthTokenInStorage()) ? 15000 : 5000;
+  }
   const authReady = ensureAuthReady();
   const waitSession = new Promise(resolve => {
     if (authSessionResolved) { resolve(currentAuthUser); return; }
@@ -5946,6 +5951,8 @@ if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLoca
   // Hydrate cached remote posts immediately so cold boot has instant content
   // while live Supabase sync runs in the background.
   hydrateFeedPostsFromCache();
+  // Videos/posts saved on the phone by the background job (app only).
+  await rfLoadPrefetchIndex();
   applyForYouRanking();
   buildFeed();
   applyProfile();
@@ -10476,11 +10483,112 @@ function configureVideoEl(vid, opts) {
 // reached Cloudinary, and finally the raw URL as a last resort.
 // A video whose first source is dead used to stay a black slide; now
 // the player walks this list on error instead of giving up.
+// ── Saved-on-phone videos (Android app only) ──
+// The app's background job (RFPrefetch, native) downloads the newest
+// videos and the next few videos the user is about to watch into the
+// phone's storage, even while the app is closed. A video that is
+// already on the phone plays from there first — instant, no network —
+// and the normal cloud URLs stay as fallbacks if that file is gone.
+const RF_PREFETCH = { map: new Map(), plugin: null, loaded: false, lastKickKey: '', lastKickAt: 0 };
+const RF_PREFETCH_COUNT = 5;
+function rfPrefetchPlugin() {
+  if (RF_PREFETCH.plugin) return RF_PREFETCH.plugin;
+  try {
+    const C = window.Capacitor;
+    if (!C) return null;
+    const native = typeof C.isNativePlatform === 'function' ? C.isNativePlatform() : (C.platform === 'android');
+    if (!native) return null;
+    if (typeof C.isPluginAvailable === 'function' && !C.isPluginAvailable('RFPrefetch')) return null;
+    if (C.Plugins && C.Plugins.RFPrefetch) RF_PREFETCH.plugin = C.Plugins.RFPrefetch;
+    else if (typeof C.registerPlugin === 'function') RF_PREFETCH.plugin = C.registerPlugin('RFPrefetch');
+  } catch (_) {}
+  return RF_PREFETCH.plugin;
+}
+function rfLocalVideoSrc(url) {
+  if (!url || !RF_PREFETCH.map.size) return '';
+  return RF_PREFETCH.map.get(url) || '';
+}
+// Read what the background job saved: the file list, plus the newest
+// posts list it fetched, so new videos show up the moment the app opens.
+async function rfLoadPrefetchIndex() {
+  const pl = rfPrefetchPlugin();
+  if (!pl || typeof pl.getIndex !== 'function') return false;
+  let changed = false;
+  try {
+    const res = await Promise.race([
+      pl.getIndex(),
+      new Promise(r => setTimeout(() => r(null), 600))
+    ]);
+    if (!res) return false;
+    const C = window.Capacitor;
+    const items = Array.isArray(res.items) ? res.items : [];
+    RF_PREFETCH.map.clear();
+    items.forEach(it => {
+      if (it && it.url && it.path) {
+        try { RF_PREFETCH.map.set(String(it.url), C.convertFileSrc(String(it.path))); } catch (_) {}
+      }
+    });
+    RF_PREFETCH.loaded = true;
+    let rows = [];
+    try { rows = res.posts ? JSON.parse(res.posts) : []; } catch (_) { rows = []; }
+    const fresh = typeof res.postsAt === 'number' && (Date.now() - res.postsAt) < 3 * 24 * 60 * 60 * 1000;
+    if (fresh && Array.isArray(rows) && rows.length) {
+      const myId = currentAuthUser ? String(currentAuthUser.id).toLowerCase() : (profile && profile.id ? String(profile.id).toLowerCase() : null);
+      const dbVids = rows.filter(p => p && p.video_url).map(p => mapPostToVideo(p, myId));
+      const merged = mergeDbVideosInto(videos, dbVids);
+      if (merged.length !== videos.length) {
+        videos = merged;
+        saveFeedPostsCache(videos);
+        changed = true;
+      }
+    }
+  } catch (_) {}
+  return changed;
+}
+// Ask the background job to save the next few videos (from `start`)
+// onto the phone. Same URL the player uses first, so it matches.
+function rfKickPrefetch(start) {
+  const pl = rfPrefetchPlugin();
+  if (!pl || typeof pl.kick !== 'function' || !Array.isArray(videos) || !videos.length) return;
+  try {
+    const from = Math.max(0, Number(start) || 0);
+    const urls = [];
+    for (let i = from; i < videos.length && urls.length < RF_PREFETCH_COUNT; i++) {
+      const v = videos[i];
+      if (!v || !v.videoUrl) continue;
+      const u = playableVideoUrl(v.videoUrl);
+      if (typeof u === 'string' && u.indexOf('https://') === 0 && !RF_PREFETCH.map.has(u)) urls.push(u);
+    }
+    const key = urls.join('|');
+    const now = Date.now();
+    if (!urls.length || (key === RF_PREFETCH.lastKickKey && now - RF_PREFETCH.lastKickAt < 60000)) return;
+    RF_PREFETCH.lastKickKey = key;
+    RF_PREFETCH.lastKickAt = now;
+    const rendition = isCapableDevice() ? 'w_720,q_auto,f_mp4' : 'w_360,q_auto,f_mp4';
+    Promise.resolve(pl.kick({ urls, rendition })).catch(() => {});
+  } catch (_) {}
+}
+// Leaving the app (home button / switching / swipe away) queues the
+// next videos from where the user is, so the next open plays instantly.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') rfKickPrefetch(activeIdx >= 0 ? activeIdx + 1 : 0);
+  else if (document.visibilityState === 'visible') {
+    rfLoadPrefetchIndex().then(changed => {
+      if (changed) {
+        const currentId = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
+        try { rebuildFeedPreservingPosition(currentId); renderHomeFeed(); renderProfileGrid(); } catch (_) {}
+      }
+    });
+  }
+});
+
 function videoSrcCandidates(v) {
   if (!v) return [];
   const out = [];
   const raw = v.videoUrl || '';
   const cloud = playableVideoUrl(raw);
+  const local = rfLocalVideoSrc(cloud) || rfLocalVideoSrc(raw);
+  if (local) out.push(local);
   if (isCloudVideoUrl(cloud)) out.push(cloud);
   if (typeof raw === 'string' && raw.indexOf('https://') === 0 && out.indexOf(raw) === -1) out.push(raw);
   const blob = getBlobUrl(v);
@@ -11999,6 +12107,7 @@ async function loadPostsFromSupabase() {
           saveFeedPostsCache(videos);
         }
         authorIds.forEach(id => refreshAuthorNames(id));
+        rfKickPrefetch(0);
       }
       isLoadingHomeFeed = false;
       isLoadingProfileVideos = false;
