@@ -24,6 +24,8 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html dist/
+          if [ -d vendor ]; then cp -r vendor dist/; fi
+          if [ -d assets ]; then cp -r assets dist/; fi
 
       - name: Install and Setup Capacitor
         run: |

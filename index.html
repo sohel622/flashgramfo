@@ -3600,7 +3600,7 @@
       border-radius: 24px;
       font-size: 13.5px;
       font-weight: 600;
-      z-index: 500;
+      z-index: 12000;
       opacity: 0;
       transition: opacity .22s, transform .22s;
       white-space: nowrap;
@@ -3927,7 +3927,7 @@
     #other-profile-modal {
       position: fixed;
       inset: 0;
-      z-index: 210;
+      z-index: 190;
       background: #ffffff;
       color: #111111;
       display: flex;
@@ -5172,7 +5172,21 @@ const P={
   trending_up:'<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   login:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
-  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  block:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  check_circle:'<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>',
+  error_outline:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+  group_off:'<path d="M3 3l18 18"/><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M16 11.1a3.5 3.5 0 0 0 0-6.2M22 21v-2a4 4 0 0 0-2.5-3.7"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  lock_clock:'<rect x="4" y="11" width="11" height="9" rx="2"/><path d="M7 11V7a3 3 0 0 1 6 0v2"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.5v2l1.2 1"/>',
+  person_add:'<circle cx="9.5" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-5.5 6.5-5.5S16 16.5 16 20"/><path d="M19 8v6M16 11h6"/>',
+  picture_in_picture_alt:'<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="11" y="11" width="7" height="5" rx="1"/>',
+  play_circle:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/>',
+  search_off:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M4 4l16 16"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  sticker:'<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3z"/><path d="M15 3v6h6"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9.5" cy="10.5" r="0.8"/><circle cx="14.5" cy="10.5" r="0.8"/>',
+  visibility:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  visibility_off:'<path d="M3 3l18 18"/><path d="M10.6 10.6a3 3 0 0 0 4.2 4.2"/><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-3.2 4.4M6.6 6.6A17.2 17.2 0 0 0 2 12s3.5 8 10 8a9.8 9.8 0 0 0 4.5-1.1"/>'
 };
 const FILL={home:1,person:1,favorite:1,chat_bubble:1,videocam:1,notifications:1,play_arrow:1};
 function hyd(el){
@@ -7013,6 +7027,8 @@ function closeAuthPage() {
   if (page) page.style.display = 'none';
   syncAuthButtonState();
   resumeActiveFeedVideo();
+  resumeActiveHomeTheatreVideo();
+  if (typeof scheduleHomePlaybackSync === 'function') scheduleHomePlaybackSync();
 }
 
 // Seamless in-app OAuth callback processor
@@ -7620,12 +7636,16 @@ function togglePasswordVisibility(inputId, btn) {
 }
 
 async function handlePasswordSignUp() {
-  const email = (document.getElementById('pwd-signup-email').value || '').trim();
-  const password = document.getElementById('pwd-signup-pass').value;
-  const confirm = document.getElementById('pwd-signup-pass-confirm').value;
+  const emailEl = document.getElementById('pwd-signup-email');
+  const passEl = document.getElementById('pwd-signup-pass');
+  const confEl = document.getElementById('pwd-signup-pass-confirm');
   const errBox = document.getElementById('auth-pwd-error');
   const succBox = document.getElementById('auth-pwd-success');
   const btn = document.getElementById('pwd-signup-btn');
+  if (!emailEl || !passEl || !confEl || !errBox || !succBox || !btn) return;
+  const email = (emailEl.value || '').trim();
+  const password = passEl.value;
+  const confirm = confEl.value;
 
   errBox.style.display = 'none';
   succBox.style.display = 'none';
@@ -7690,11 +7710,14 @@ async function handlePasswordSignUp() {
 }
 
 async function handlePasswordSignIn() {
-  const email = (document.getElementById('pwd-signin-email').value || '').trim();
-  const password = document.getElementById('pwd-signin-pass').value;
+  const emailEl = document.getElementById('pwd-signin-email');
+  const passEl = document.getElementById('pwd-signin-pass');
   const errBox = document.getElementById('auth-pwd-error');
   const succBox = document.getElementById('auth-pwd-success');
   const btn = document.getElementById('pwd-signin-btn');
+  if (!emailEl || !passEl || !errBox || !succBox || !btn) return;
+  const email = (emailEl.value || '').trim();
+  const password = passEl.value;
 
   errBox.style.display = 'none';
   succBox.style.display = 'none';
@@ -7799,9 +7822,11 @@ async function handlePasswordSignIn() {
 }
 
 async function handleForgotPassword() {
-  const email = (document.getElementById('pwd-signin-email').value || '').trim();
+  const emailEl = document.getElementById('pwd-signin-email');
   const errBox = document.getElementById('auth-pwd-error');
   const succBox = document.getElementById('auth-pwd-success');
+  if (!emailEl || !errBox || !succBox) return;
+  const email = (emailEl.value || '').trim();
 
   errBox.style.display = 'none';
   succBox.style.display = 'none';
@@ -8212,7 +8237,7 @@ async function saveProfileSetup() {
     applyProfile();
     renderProfileGrid();
     showToast('Profile created! Welcome to ReelFlow 🎉');
-    switchPage('profile');
+    goPage('profile', document.getElementById('nav-profile'));
   } catch(err) {
     errBox.textContent = err.message || 'Failed to complete profile';
     errBox.style.display = 'block';
@@ -10046,7 +10071,7 @@ function renderProfileGrid() {
     const originalIndex = videos.findIndex(x => x.id === v.id);
     const item = document.createElement('div');
     item.className = 'grid-item';
-    item.onclick = () => openInFeed(originalIndex);
+    item.onclick = () => openInFeed(originalIndex, v.id);
 
     const thumb = makeGridThumb(v);
     if (thumb) {
@@ -10571,12 +10596,16 @@ function rfKickPrefetch(start) {
 // Leaving the app (home button / switching / swipe away) queues the
 // next videos from where the user is, so the next open plays instantly.
 document.addEventListener('visibilitychange', () => {
+  if (typeof isCurrentUserBanned === 'function' && isCurrentUserBanned()) {
+    silenceAllAppMediaForBan();
+    return;
+  }
   if (document.visibilityState === 'hidden') rfKickPrefetch(activeIdx >= 0 ? activeIdx + 1 : 0);
   else if (document.visibilityState === 'visible') {
     rfLoadPrefetchIndex().then(changed => {
       if (changed) {
         const currentId = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
-        try { rebuildFeedPreservingPosition(currentId); renderHomeFeed(); renderProfileGrid(); } catch (_) {}
+        try { rebuildFeedPreservingPosition(currentId); renderProfileGrid(); } catch (_) {}
       }
     });
   }
@@ -10630,13 +10659,22 @@ function makeGridThumb(v) {
     img.src = thumb;
     return img;
   }
-  const src = bestVideoSrc(v);
+  const cands = videoSrcCandidates(v);
+  const src = cands.length ? cands[0] : '';
   if (!src) return null;
   const vid = configureVideoEl(document.createElement('video'), { autoplay: false, muted: true, loop: true, preload: 'metadata' });
-  vid.src = src + '#t=0.1';
+  const toFragSrc = (u) => (u && !u.includes('#')) ? (u + '#t=0.1') : u;
+  vid._thumbFallbacks = cands.slice(1);
+  vid.src = toFragSrc(src);
   const poster = videoPosterFor(v);
   if (poster) vid.poster = poster;
-  vid.addEventListener('error', () => vid.classList.add('thumb-error'));
+  vid.addEventListener('error', () => {
+    const next = (vid._thumbFallbacks || []).shift();
+    if (next) {
+      try { vid.src = toFragSrc(next); vid.load(); return; } catch (_) {}
+    }
+    vid.classList.add('thumb-error');
+  });
   return vid;
 }
 
@@ -10920,25 +10958,26 @@ function makeActions(v, i) {
   const wrap = document.createElement('div');
   wrap.className = 'right-actions';
   const isSaved = (profile.saved || []).includes(v.id);
+  const safeId = escapeHtml(String(v.id));
 
   wrap.innerHTML = `
-    <div class="action-btn${v.liked ? ' liked' : ''}" id="like-${v.id}" onclick="toggleLike(this,'${v.id}',${i})" title="Like">
+    <div class="action-btn${v.liked ? ' liked' : ''}" id="like-${safeId}" onclick="toggleLike(this,'${safeId}',${i})" title="Like">
       <div class="action-icon-wrap">
         <span class="material-symbols-rounded like-icon">favorite</span>
       </div>
-      <div class="action-count" id="lc-${v.id}">${fmtC(v.likes)}</div>
+      <div class="action-count" id="lc-${safeId}">${fmtC(v.likes)}</div>
     </div>
-    <div class="action-btn" onclick="openComments('${v.id}')" title="Comments">
+    <div class="action-btn" onclick="openComments('${safeId}')" title="Comments">
       <div class="action-icon-wrap"><span class="material-symbols-rounded fi">chat_bubble</span></div>
-      <div class="action-count" id="cc-${v.id}">${fmtC(cmCount(v))}</div>
+      <div class="action-count" id="cc-${safeId}">${fmtC(cmCount(v))}</div>
     </div>
-    <div class="action-btn${isSaved ? ' saved' : ''}" id="save-${v.id}" onclick="toggleSave('${v.id}')" title="Save">
+    <div class="action-btn${isSaved ? ' saved' : ''}" id="save-${safeId}" onclick="toggleSave('${safeId}')" title="Save">
       <div class="action-icon-wrap"><span class="material-symbols-rounded save-icon">bookmark</span></div>
     </div>
-    <div class="action-btn" onclick="openShare('${v.id}')" title="Share">
+    <div class="action-btn" onclick="openShare('${safeId}')" title="Share">
       <div class="action-icon-wrap"><span class="material-symbols-rounded" style="transform:scaleX(-1)">reply</span></div>
     </div>
-    <div class="action-btn" onclick="togglePiP(${i})" title="Picture in picture">
+    <div class="action-btn" onclick="togglePiP('${safeId}')" title="Picture in picture">
       <div class="action-icon-wrap"><span class="material-symbols-rounded">picture_in_picture_alt</span></div>
     </div>
   `;
@@ -11411,7 +11450,7 @@ function applyProfileColor(color) {
 function makeInfo(v) {
   const wrap = document.createElement('div');
   wrap.className = 'bottom-info';
-  const tags = (v.hashtags || []).map(t => `<span class="hashtag" onclick="searchTag('${t}')">${t}</span>`).join(' ');
+  const tags = (v.hashtags || []).map(t => `<span class="hashtag" onclick="searchTag('${escapeHtml(t)}')">${escapeHtml(t)}</span>`).join(' ');
 
   const authorAvatarUrl = avatarUrlForUserId(v.user_id, v.username);
   // Reels info order: avatar, @username, display name (the video
@@ -11421,17 +11460,19 @@ function makeInfo(v) {
   const dispName = (v.userDisplayName || '').trim();
   const dispHtml = (dispName && dispName.toLowerCase() !== String(v.username || '').toLowerCase())
     ? `<span class="author-display-name">${escapeHtml(dispName)}</span>` : '';
+  const safeUser = escapeHtml(v.username || 'user');
+  const safeTime = (v.created_at || v.ts) ? escapeHtml(formatRelativeTime(v.created_at || v.ts)) : '';
   wrap.innerHTML = `
     <div class="author-row" data-author-uid="${escapeHtml(String(v.user_id || ''))}">
       ${avatarHTML(v.user_id, v.userDisplayName || v.username, authorAvatarUrl, 28)}
-      <span class="author-name">@${v.username || 'user'}</span>${verifiedBadgeSlotHTML(v.user_id, isUserVerified(v.user_id) || isHandleVerified(v.username), v.username)}${dispHtml}
-      ${(v.created_at || v.ts) ? `<span class="post-time">· ${formatRelativeTime(v.created_at || v.ts)}</span>` : ''}
+      <span class="author-name">@${safeUser}</span>${verifiedBadgeSlotHTML(v.user_id, isUserVerified(v.user_id) || isHandleVerified(v.username), v.username)}${dispHtml}
+      ${safeTime ? `<span class="post-time">· ${safeTime}</span>` : ''}
     </div>
-    <div class="caption">${v.caption || ''}</div>
+    <div class="caption">${escapeHtml(v.caption || '')}</div>
     <div class="hashtags">${tags}</div>
     <div class="music-row">
       <span class="material-symbols-rounded">music_note</span>
-      <span class="music-text">${v.music || 'Original audio'}</span>
+      <span class="music-text">${escapeHtml(v.music || 'Original audio')}</span>
     </div>
   `;
   return wrap;
@@ -11590,7 +11631,9 @@ async function loadCommentsForVideo(v) {
 
 async function toggleLike(btn, id, idx) {
   if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return; }
-  const v = videos[idx];
+  let resolvedIdx = videos.findIndex(x => x && String(x.id) === String(id));
+  if (resolvedIdx < 0 && typeof idx === 'number') resolvedIdx = idx;
+  const v = videos[resolvedIdx];
   if (!v) return;
   const isLiked = btn.classList.toggle('liked');
   v.liked = isLiked;
@@ -11599,7 +11642,7 @@ async function toggleLike(btn, id, idx) {
 
   if (isLiked) {
     v.likes = (v.likes || 0) + 1;
-    const slide = feedEl.children[idx];
+    const slide = feedEl.children[resolvedIdx];
     if (slide) {
       const fh = document.createElement('div');
       fh.className = 'float-heart';
@@ -11614,6 +11657,10 @@ async function toggleLike(btn, id, idx) {
   }
 
   if (countEl) countEl.textContent = fmtC(v.likes);
+  const homeLikeBtn = document.getElementById('hlike-' + id);
+  if (homeLikeBtn) homeLikeBtn.classList.toggle('liked', isLiked);
+  const homeLikeCount = document.getElementById('hlc-' + id);
+  if (homeLikeCount) homeLikeCount.textContent = homeLikesText(v);
   if (isMyVideo(v)) {
     profileStats.likes = Math.max(0, (profileStats.likes ?? 0) + (isLiked ? 1 : -1));
     renderProfileStats();
@@ -11658,6 +11705,8 @@ async function toggleSave(id) {
     const countEl = document.getElementById('sc-' + id);
     if (countEl) countEl.textContent = on ? 'Saved' : 'Save';
   }
+  const hb = document.getElementById('hsave-' + id);
+  if (hb) hb.classList.toggle('saved', on);
   showToast(on ? 'Video saved to your profile 🔖' : 'Removed from saved');
   try { await dbPut('profile', { key: 'saved', val: profile.saved.slice() }); } catch(e){}
   renderProfileGrid();
@@ -12072,6 +12121,7 @@ async function loadPostsFromSupabase() {
   isLoadingHomeFeed = true;
   postsLoadInFlightUid = loadUid;
   const run = (async () => {
+    let listChanged = false;
     try {
       const { data, error } = await fetchPostsRowsWithRetry();
 
@@ -12101,8 +12151,11 @@ async function loadPostsFromSupabase() {
           const currentId = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
           videos = merged;
           saveFeedPostsCache(videos);
+          isLoadingHomeFeed = false;
+          isLoadingProfileVideos = false;
           rebuildFeedPreservingPosition(currentId);
           renderProfileGrid();
+          listChanged = true;
         } else {
           saveFeedPostsCache(videos);
         }
@@ -12111,8 +12164,6 @@ async function loadPostsFromSupabase() {
       }
       isLoadingHomeFeed = false;
       isLoadingProfileVideos = false;
-      renderHomeFeed();
-      renderProfileGrid();
       await Promise.allSettled([
         loadEngagementForVideos(),
         loadFollowedUserIds()
@@ -12123,8 +12174,10 @@ async function loadPostsFromSupabase() {
       isLoadingHomeFeed = false;
       isLoadingProfileVideos = false;
       postsLoadInFlight = null;
-      renderHomeFeed();
-      renderProfileGrid();
+      const homeFeedEl = document.getElementById('home-feed');
+      const needsHomeRender = !listChanged && (!homeFeedEl || !homeFeedEl.querySelector('.home-post') || videos.length === 0);
+      if (needsHomeRender) renderHomeFeed();
+      if (!listChanged) renderProfileGrid();
     }
     // A follow notification tapped before posts loaded waits here.
     tryOpenFollowerFromNotification();
@@ -13177,9 +13230,9 @@ function addCommentEl(list, user, text, time, avatarUrl, userId) {
   item.innerHTML = `
     <div class="comment-avatar">${avatarHTML(userId, user, avUrl, 34)}</div>
     <div class="comment-body">
-      <div class="comment-user">${user}${verifiedBadgeSlotHTML('', isHandleVerified(user), user)}</div>
-      <div class="comment-text">${text}</div>
-      <div class="comment-time">${time}</div>
+      <div class="comment-user">${escapeHtml(user)}${verifiedBadgeSlotHTML('', isHandleVerified(user), user)}</div>
+      <div class="comment-text">${escapeHtml(text)}</div>
+      <div class="comment-time">${escapeHtml(time)}</div>
     </div>
   `;
   list.appendChild(item);
@@ -13197,14 +13250,20 @@ async function postComment() {
   if (!v.userComments) v.userComments = [];
   v.userComments.push(c);
 
-  document.getElementById('commentsTitle').textContent = fmtN(cmCount(v)) + ' Comments';
+  const totalComments = cmCount(v);
+  document.getElementById('commentsTitle').textContent = fmtN(totalComments) + ' Comments';
   addCommentEl(document.getElementById('commentsList'), c.user, c.text, c.time, c.avatar_url, c.user_id);
   hydrateAvatars(document.getElementById('commentsList'));
   document.getElementById('commentsList').scrollTop = 99999;
   input.value = '';
 
   const ccEl = document.getElementById('cc-' + v.id);
-  if (ccEl) ccEl.textContent = fmtC(cmCount(v));
+  if (ccEl) ccEl.textContent = fmtC(totalComments);
+  const hccEl = document.getElementById('hcc-' + v.id);
+  if (hccEl) {
+    hccEl.textContent = totalComments > 0 ? 'View all ' + fmtN(totalComments) + ' comment' + (totalComments === 1 ? '' : 's') : '';
+    hccEl.style.display = totalComments > 0 ? '' : 'none';
+  }
   try { if (!v.isSeed) await dbPut('videos', v); } catch(e){}
 
   // Save to Supabase (real post, signed in only). The trigger fills
@@ -13578,10 +13637,10 @@ function tryOpenFollowerFromNotification() {
   let followerId = null;
   try { followerId = localStorage.getItem(PENDING_FOLLOW_OPEN_KEY); } catch (_) {}
   if (!followerId) return;
-  const idx = videos.findIndex(v => v && String(v.user_id) === String(followerId));
-  if (idx >= 0) {
+  const matched = videos.find(v => v && String(v.user_id) === String(followerId));
+  if (matched) {
     try { localStorage.removeItem(PENDING_FOLLOW_OPEN_KEY); } catch (_) {}
-    openInFeed(idx);
+    openInFeed(matched.id);
   } else if (videos.length > 0) {
     // Posts are loaded and this follower has no video to open.
     try { localStorage.removeItem(PENDING_FOLLOW_OPEN_KEY); } catch (_) {}
@@ -13684,7 +13743,7 @@ function renderDiscover() {
     const originalIndex = videos.findIndex(x => x.id === v.id);
     const item = document.createElement('div');
     item.className = 'grid-item';
-    item.onclick = () => openInFeed(originalIndex);
+    item.onclick = () => openInFeed(originalIndex, v.id);
 
     const thumb = makeGridThumb(v);
     if (thumb) {
@@ -13901,6 +13960,9 @@ function closeOtherUserProfile() {
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
   activeOtherProfileReqId++;
+  resumeActiveFeedVideo();
+  resumeActiveHomeTheatreVideo();
+  if (typeof scheduleHomePlaybackSync === 'function') scheduleHomePlaybackSync();
 }
 
 function renderOtherNotifGroups() {
@@ -14120,6 +14182,8 @@ async function openOtherUserProfile(uid, handleHint) {
   body.innerHTML = otherProfileSkeletonHTML();
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
+  pauseAllFeedVideos();
+  if (typeof pauseAllHomeVideos === 'function') pauseAllHomeVideos();
 
   try {
     let prof = uid ? (authorProfileFor(uid) || (creators || []).find(c => String(c.user_id || c.id || '').toLowerCase() === String(uid).toLowerCase())) : null;
@@ -14243,9 +14307,8 @@ async function openOtherUserProfile(uid, handleHint) {
           const item = document.createElement('div');
           item.className = 'grid-item';
           item.onclick = () => {
-            const idx = videos.findIndex(x => String(x.id) === String(pv.id));
             closeOtherUserProfile();
-            if (idx >= 0) openInFeed(idx);
+            openInFeed(pv.id);
           };
           const thumb = makeGridThumb(pv);
           if (thumb) {
@@ -14314,12 +14377,12 @@ function renderInbox() {
     const item = document.createElement('div');
     item.className = 'notif-item';
     item.innerHTML = `
-      <div class="notif-ic ${n.type}"><span class="material-symbols-rounded">${n.icon}</span></div>
+      <div class="notif-ic ${escapeHtml(n.type)}"><span class="material-symbols-rounded">${escapeHtml(n.icon)}</span></div>
       <div class="notif-content">
-        <div class="notif-text"><strong>${n.user}</strong> ${n.text}</div>
-        <div class="notif-time">${n.time}</div>
+        <div class="notif-text"><strong>${escapeHtml(n.user)}</strong> ${escapeHtml(n.text)}</div>
+        <div class="notif-time">${escapeHtml(n.time)}</div>
       </div>
-      ${n.canFollow ? `<button class="notif-action-btn" onclick="followBack(this, '${n.user}')">Follow</button>` : ''}
+      ${n.canFollow ? `<button class="notif-action-btn" onclick="followBack(this, '${escapeHtml(n.user)}')">Follow</button>` : ''}
     `;
     list.appendChild(item);
   });
@@ -14528,9 +14591,48 @@ let activeChatThreadId = null;
 let activeChatRecipient = null;
 let chatRealtimeChannel = null;
 
+function openChatWithRecipient(displayName, handle, uid) {
+  if (typeof isCurrentUserBanned === 'function' && isCurrentUserBanned()) {
+    showToast('Your account is suspended.');
+    return;
+  }
+  const targetUid = String(uid || '').trim();
+  const cleanHandle = String(handle || '').replace(/^@/, '').trim();
+  const ap = targetUid ? authorProfileFor(targetUid) : null;
+  let creator = (creators || []).find(c =>
+    (targetUid && (String(c.user_id || '') === targetUid || String(c.id || '') === targetUid)) ||
+    (cleanHandle && String(c.handle || '').replace(/^@/, '').toLowerCase() === cleanHandle.toLowerCase())
+  );
+  if (!creator) {
+    const resolvedId = targetUid || (ap && ap.user_id) || cleanHandle || 'recipient';
+    const resolvedHandle = cleanHandle || (ap && ap.username) || '';
+    const resolvedName = String(displayName || '').trim() || (ap && (ap.display_name || ap.full_name)) || resolvedHandle || 'User';
+    creator = {
+      id: resolvedId,
+      user_id: targetUid || (ap && ap.user_id) || '',
+      name: resolvedName,
+      handle: resolvedHandle,
+      avatar_url: (ap && ap.avatar_url) || avatarUrlForUserId(resolvedId, resolvedHandle) || ''
+    };
+  } else if (displayName && String(displayName).trim()) {
+    creator = Object.assign({}, creator, { name: String(displayName).trim() });
+  }
+  openDirectMessageWithCreator(creator.user_id || creator.id || creator.handle, creator);
+}
+
 // Navigate user directly to real-time chat with a specific creator
-function openDirectMessageWithCreator(creatorId) {
-  const creator = creators.find(c => c.id === creatorId || c.user_id === creatorId || c.handle === creatorId);
+function openDirectMessageWithCreator(creatorId, fallbackCreator) {
+  if (typeof isCurrentUserBanned === 'function' && isCurrentUserBanned()) {
+    showToast('Your account is suspended.');
+    return;
+  }
+  const cleanId = String(creatorId || '').trim();
+  const cleanH = cleanId.replace(/^@/, '').toLowerCase();
+  const creator = (creators || []).find(c =>
+    String(c.id || '') === cleanId ||
+    String(c.user_id || '') === cleanId ||
+    String(c.handle || '').replace(/^@/, '').toLowerCase() === cleanH
+  ) || fallbackCreator;
   if (!creator) return;
 
   const targetUserId = creator.user_id || creator.id;
@@ -14576,17 +14678,13 @@ function openDirectMessageWithCreator(creatorId) {
     syncVerifiedBadgeSlot(chatNameBadge);
   }
   document.getElementById('chat-user-handle').textContent = '@' + (creator.handle || '').replace(/^@/, '');
-  const avImg = document.getElementById('chat-user-avatar');
-  const avInit = document.getElementById('chat-header-initial');
-  if (creator.avatar_url) {
-    avImg.src = creator.avatar_url;
-    avImg.style.display = 'block';
-    avInit.style.display = 'none';
-  } else {
-    avImg.style.display = 'none';
-    avInit.textContent = (creator.name || 'U')[0].toUpperCase();
-    avInit.style.display = 'flex';
-  }
+  setAvatarInto(
+    document.getElementById('chat-user-avatar'),
+    document.getElementById('chat-header-initial'),
+    targetUserId,
+    creator.name,
+    creator.avatar_url
+  );
 
   // Load message history from Supabase if connected
   loadSupabaseMessagesForThread(thread);
@@ -14597,6 +14695,7 @@ function openDirectMessageWithCreator(creatorId) {
   renderChatMessages(thread);
   document.getElementById('chat-modal').classList.add('open');
   pauseAllFeedVideos();
+  if (typeof pauseAllHomeVideos === 'function') pauseAllHomeVideos();
   setTimeout(() => {
     const input = document.getElementById('chatInput');
     if (input) input.focus();
@@ -14645,12 +14744,15 @@ function openChat(threadId) {
   renderChatMessages(thread);
   document.getElementById('chat-modal').classList.add('open');
   pauseAllFeedVideos();
+  if (typeof pauseAllHomeVideos === 'function') pauseAllHomeVideos();
 }
 
 function closeChat() {
   closeStickerPicker();
   document.getElementById('chat-modal').classList.remove('open');
   resumeActiveFeedVideo();
+  resumeActiveHomeTheatreVideo();
+  if (typeof scheduleHomePlaybackSync === 'function') scheduleHomePlaybackSync();
 }
 
 // Render messages: the avatar on a bubble is the sender's avatar stored
@@ -15341,6 +15443,8 @@ function resumeActiveFeedVideo() {
 function closeFeedModal(id) {
   document.getElementById(id).classList.remove('open');
   resumeActiveFeedVideo();
+  resumeActiveHomeTheatreVideo();
+  if (typeof scheduleHomePlaybackSync === 'function') scheduleHomePlaybackSync();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -15417,8 +15521,8 @@ function renderHomeStories() {
 }
 
 function openCreatorStory(userId) {
-  const idx = videos.findIndex(v => String(v.user_id) === String(userId));
-  if (idx >= 0) { openInFeed(idx); return; }
+  const matched = videos.find(v => String(v.user_id) === String(userId));
+  if (matched) { openInFeed(matched.id); return; }
   const c = (creators || []).find(x => String(x.user_id || x.id) === String(userId));
   const name = c ? String(c.handle || c.name || 'user').replace(/^@/, '') : 'user';
   showToast('No posts from @' + name + ' yet.');
@@ -15906,6 +16010,16 @@ async function uploadStoryImage(file) {
   }
 }
 
+function cloudVideoUrlFor(v) {
+  if (!v) return '';
+  const raw = String(v.videoUrl || '').trim();
+  const played = raw ? String(playableVideoUrl(raw) || '').trim() : '';
+  const isLocalOrBlob = (u) => !u || /^(blob:|file:|capacitor:)/i.test(u) || /_capacitor_file_|^https?:\/\/localhost[:/]/i.test(u);
+  if (played && !isLocalOrBlob(played) && /^https?:\/\//i.test(played)) return played;
+  if (raw && !isLocalOrBlob(raw) && /^https?:\/\//i.test(raw)) return raw;
+  return '';
+}
+
 // ── Share existing video directly to Story (no video download) ──
 async function shareVideoToStory(postId) {
   if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return null; }
@@ -15919,8 +16033,8 @@ async function shareVideoToStory(postId) {
   }
   const v = videos.find(x => x && String(x.id) === String(postId));
   if (!v) { showToast('Video not found'); return null; }
-  const videoUrl = bestVideoSrc(v) || v.videoUrl || '';
-  if (!videoUrl || String(videoUrl).indexOf('blob:') === 0) {
+  const videoUrl = cloudVideoUrlFor(v);
+  if (!videoUrl) {
     showToast('Wait for video upload to finish before sharing to story');
     return null;
   }
@@ -16515,7 +16629,7 @@ function homePostCardHTML(v, idx, homePos) {
     + '<div class="home-post-user"' + openProfAttr + '><span class="home-post-username">@' + escapeHtml(String(username)) + '</span>' + verified + '</div>'
     + followButtonHTML(v.user_id)
     + (time ? '<span class="home-post-time">' + escapeHtml(time) + '</span>' : '')
-    + '<button class="home-post-more" onclick="openInFeed(' + idx + ')" title="Open in Reels">' + lucideIcon('more-horizontal', 20) + '</button>'
+    + '<button class="home-post-more" onclick="openInFeed(\'' + escapeHtml(String(v.id)) + '\')" title="Open in Reels">' + lucideIcon('more-horizontal', 20) + '</button>'
     + '</div>'
     + '<div class="home-post-media is-loading"' + (cachedAspect ? ' style="aspect-ratio:' + escapeHtml(cachedAspect) + '"' : '') + ' onclick="openHomeTheatre(this)">'
     + '<video data-post-id="' + escapeHtml(String(v.id)) + '" src="' + escapeHtml(src) + '" poster="' + escapeHtml(poster) + '" muted loop playsinline preload="' + preloadMode + '"></video>'
@@ -16557,7 +16671,13 @@ function homeFeedSkeletonHTML(count) {
   return html;
 }
 
+let pendingHomeFeedRefresh = false;
+
 function renderHomeFeed() {
+  if (typeof homeTheatreIsOpen !== 'undefined' && homeTheatreIsOpen) {
+    pendingHomeFeedRefresh = true;
+    return;
+  }
   const feed = document.getElementById('home-feed');
   if (!feed) return;
   const scrollTop = feed.parentElement ? feed.parentElement.scrollTop : 0;
@@ -17502,16 +17622,20 @@ function closeHomeTheatre() {
   homeTheatrePosts = [];
   homeTheatreActiveIdx = -1;
 
-  // Pause/mute all Home videos, then restart only the target video from 0:00.
+  // Pause/mute all Home videos, then refresh if needed and resume safely.
   pauseAllHomeVideos();
+  if (typeof pendingHomeFeedRefresh !== 'undefined' && pendingHomeFeedRefresh) {
+    pendingHomeFeedRefresh = false;
+    renderHomeFeed();
+    const targetPid = activePostId || openedPostId;
+    if (targetPid) {
+      const rematched = Array.from(document.querySelectorAll('#home-feed video')).find(el => String(el.getAttribute('data-post-id') || '') === String(targetPid));
+      if (rematched) homeVid = rematched;
+    }
+  }
   if (homeVid && document.contains && document.contains(homeVid)) {
     try { homeVid.currentTime = 0; } catch (_) {}
     delete homeVid.dataset.homeManualPaused;
-    homeVid.muted = !!window._muted;
-    currentHomeVideo = homeVid;
-    const p = homeVid.play();
-    if (p && typeof p.catch === 'function') p.catch(() => { updateHomePlayIcon(homeVid.parentElement); });
-    updateHomePlayIcon(homeVid.parentElement);
   }
   scheduleHomePlaybackSync();
 }
@@ -17596,7 +17720,9 @@ async function postHomeTheatreComment(inputEl) {
 
 async function toggleHomeLike(btn, id, idx) {
   if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return; }
-  const v = videos[idx];
+  let v = (typeof idx === 'number' && videos[idx] && String(videos[idx].id) === String(id))
+    ? videos[idx]
+    : videos.find(x => x && String(x.id) === String(id));
   if (!v) return;
   const isLiked = btn.classList.toggle('liked');
   v.liked = isLiked;
@@ -17970,12 +18096,29 @@ function goPage(page, navEl) {
   }
 }
 
-function openInFeed(idx) {
+function openInFeed(idxOrId, postIdOpt) {
+  let targetIdx = -1;
+  const lookupId = postIdOpt !== undefined && postIdOpt !== null ? postIdOpt : (typeof idxOrId === 'string' && !/^\d+$/.test(idxOrId) ? idxOrId : null);
+  if (lookupId !== null) {
+    targetIdx = videos.findIndex(x => x && String(x.id) === String(lookupId));
+  }
+  if (targetIdx < 0 && typeof idxOrId === 'number' && idxOrId >= 0 && idxOrId < videos.length) {
+    targetIdx = idxOrId;
+  } else if (targetIdx < 0 && typeof idxOrId === 'string' && /^\d+$/.test(idxOrId)) {
+    const n = parseInt(idxOrId, 10);
+    if (n >= 0 && n < videos.length) targetIdx = n;
+  }
+  if (targetIdx < 0) return;
+
+  pauseAllFeedVideos();
+  activeIdx = -1;
   goPage('feed', document.getElementById('nav-reels'));
-  setTimeout(() => {
-    const slide = feedEl.children[idx];
-    if (slide) slide.scrollIntoView({ behavior: 'smooth' });
-  }, 150);
+  renderFeedWindow(targetIdx);
+  const slide = feedEl && feedEl.children ? feedEl.children[targetIdx] : null;
+  if (slide && typeof slide.scrollIntoView === 'function') {
+    try { slide.scrollIntoView({ behavior: 'auto' }); } catch (_) {}
+  }
+  setActive(targetIdx);
 }
 
 function switchFeedTab(tab) {
@@ -18182,8 +18325,13 @@ function setActive(idx) {
 // togglePiP() is the manual button; the visibilitychange listener below
 // enters PiP automatically when the user switches apps, and leaves it
 // when they come back.
-async function togglePiP(idx) {
-  const slide = feedEl.children[idx];
+async function togglePiP(idxOrId) {
+  let slide = null;
+  if (typeof idxOrId === 'number') {
+    slide = feedEl.children[idxOrId];
+  } else {
+    slide = Array.from(feedEl.children).find(s => s && String(s.dataset.id) === String(idxOrId)) || feedEl.children[Number(idxOrId)];
+  }
   const vid = slide && slide.querySelector('video');
   if (!vid) return;
   try {
@@ -18201,6 +18349,10 @@ async function togglePiP(idx) {
 }
 let autoPiPActive = false;
 document.addEventListener('visibilitychange', async () => {
+  if (typeof isCurrentUserBanned === 'function' && isCurrentUserBanned()) {
+    silenceAllAppMediaForBan();
+    return;
+  }
   const slides = feedEl ? feedEl.querySelectorAll('.video-slide') : [];
   const slide = slides[activeIdx];
   const vid = slide && slide.querySelector('video');
