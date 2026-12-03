@@ -111,6 +111,7 @@
     }
     @media (min-width: 600px) {
       #page-profile, #page-discover, #page-inbox, #page-home,
+      #page-profile.active, #page-discover.active, #page-inbox.active, #page-home.active,
       .modal-sheet, .comments-sheet, .chat-sheet {
         max-width: 480px;
         left: 50% !important;
@@ -733,11 +734,6 @@
       align-items: center;
       padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
       box-sizing: border-box;
-      /* Skip layout/paint for off-screen slides (the web equivalent of
-         removeClippedSubviews). The intrinsic size keeps the scrollbar
-         stable while a slide is skipped. */
-      content-visibility: auto;
-      contain-intrinsic-size: 100dvh;
     }
     .slide-video {
       width: 100%;
@@ -5917,95 +5913,7 @@ function saveChatThreadsToStorage() {
 loadStoredChatThreads();
 pruneAllExpiredChatMessages();
 
-// ═══════════════════════════════════════════════════════
-//  INIT
-// ═══════════════════════════════════════════════════════
-// Hydrate cached profile & counters synchronously before async boot so
-// avatar, name, verified badge and stats paint instantaneously.
-hydrateProfileFromLocalCache();
-if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLocalCache();
-
-(async () => {
-  // Attach push listeners and start Supabase session restoration IMMEDIATELY
-  // in parallel with IndexedDB initialization so reload/reopen restores auth fast.
-  attachPushNotificationListeners();
-  const authReadyPromise = ensureAuthReady();
-  try {
-    await openDB();
-    storageOk = true;
-    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(_){}
-
-    const rows = await dbGetAll('videos');
-    rows.sort((a,b) => b.ts - a.ts);
-
-    videos = dedupeVideosByUrl(rows);
-
-    // Load profile from IndexedDB (merge without clearing fresher cached stats)
-    const prows = await dbGetAll('profile');
-    prows.forEach(r => {
-      if (r.key === 'id' && r.val) profile.id = r.val;
-      else if (r.key === 'is_verified') profile.is_verified = r.val === true;
-      else if (r.key === 'creator_type') profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(r.val) : (r.val || null);
-      else if (r.key in profile) profile[r.key] = r.val;
-      if (typeof r.key === 'string' && r.key.indexOf('verified_confirmed_') === 0 && r.val) {
-        verifiedConfirmedUsers[r.key.slice('verified_confirmed_'.length)] = true;
-      }
-    });
-    if (profile.id && typeof cacheVerified === 'function') {
-      cacheVerified(profile.id, profile.is_verified === true);
-    }
-    if (profile.id && typeof cacheCreatorType === 'function') {
-      cacheCreatorType(profile.id, profile.creator_type || null);
-    }
-  } catch(e) {
-    console.warn('DB initialization error', e);
-    videos = [];
-  }
-
-  // Hydrate cached remote posts immediately so cold boot has instant content
-  // while live Supabase sync runs in the background.
-  hydrateFeedPostsFromCache();
-  // Videos/posts saved on the phone by the background job (app only).
-  await rfLoadPrefetchIndex();
-  applyForYouRanking();
-  buildFeed();
-  applyProfile();
-  renderProfileGrid();
-  setupHomeHeaderScroll();
-  setupFeedTopbarScroll();
-  goPage('home', document.getElementById('nav-home'));
-
-  // Wait for authoritative session restoration before running signed-in/guest loads.
-  await authReadyPromise;
-  await waitForSessionRestore();
-  switchChatThreadsForCurrentUser();
-  applyProfile();
-  if (currentAuthUser) {
-    await bootstrapAuthenticatedSession(currentAuthUser);
-  } else {
-    await Promise.allSettled([
-      loadPostsFromSupabase(),
-      loadCreatorsFromSupabase()
-    ]);
-    await retryPendingPostUploads();
-    subscribeToPostsRealtime();
-    subscribeToProfilesRealtime();
-  }
-  applyForYouRanking();
-  buildFeed();
-  renderHomeStories();
-  renderHomeFeed();
-  renderCreators();
-  renderDiscover();
-  renderInbox();
-  renderChatThreads();
-  if (!currentAuthUser) {
-    loadUserChatThreadsFromSupabase();
-    subscribeToRealtimeChat();
-  }
-  startChatPolling();
-  setupPushNotifications();
-})();
+// App boot sequence is placed at the bottom of the main script after all const/let declarations are initialized.
 
 // ═══════════════════════════════════════════════════════
 //  SUPABASE INTEGRATION (Auth, Profiles, Storage)
@@ -6574,13 +6482,29 @@ function attachAuthStateListener() {
   authStateSubscription = data && data.subscription ? data.subscription : null;
 }
 
+const APP_REMOTE_ORIGIN = 'https://flashgram-five.vercel.app';
+function isCapacitorNativeOrigin() {
+  if (typeof window === 'undefined' || !window.location) return false;
+  const proto = String(window.location.protocol || '');
+  const host = String(window.location.hostname || '');
+  const port = String(window.location.port || '');
+  if (proto === 'capacitor:' || proto === 'file:') return true;
+  if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return true;
+  return (host === 'localhost' || host === '127.0.0.1') && !port;
+}
+function apiUrl(path) {
+  const clean = String(path || '');
+  if (!clean.startsWith('/')) return clean;
+  return isCapacitorNativeOrigin() ? (APP_REMOTE_ORIGIN + clean) : clean;
+}
+
 async function refreshRemoteConfigInBackground() {
   try {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = setTimeout(() => { try { controller && controller.abort(); } catch (_) {} }, 1500);
     try {
       const res = await Promise.race([
-        fetch('/api/config', controller ? { signal: controller.signal } : undefined),
+        fetch(apiUrl('/api/config'), controller ? { signal: controller.signal } : undefined),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Config timeout')), 1500))
       ]);
       if (res && res.ok) {
@@ -8318,9 +8242,8 @@ async function resolveAvatarSrc(uid, url) {
   if (!url) return null;
   if (typeof url === 'string' && url.indexOf('data:') === 0) return url;
   const key = avatarCacheKey(uid, url);
-  // A URL that just failed is not re-fetched again this session.
+  // Only skip URLs that actually failed HTTP/<img> loading.
   if (avatarBadUrls.has(key)) return null;
-  // Reuse the same blob URL for the same image (no leak on re-render).
   if (avatarBlobUrlMemo.has(key)) return avatarBlobUrlMemo.get(key);
   try {
     const hit = await dbGet('avatars', key);
@@ -8334,9 +8257,15 @@ async function resolveAvatarSrc(uid, url) {
   const p = (async () => {
     try {
       const res = await fetch(url, { mode: 'cors' });
-      if (!res.ok) throw new Error('avatar HTTP ' + res.status);
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 410 || res.status === 400) {
+          avatarBadUrls.add(key);
+          return null;
+        }
+        return url;
+      }
       const blob = await res.blob();
-      if (!blob || !blob.size) throw new Error('avatar empty');
+      if (!blob || !blob.size) return url;
       try {
         await dbPut('avatars', { key, uid: String(uid || 'anon'), url, blob, savedAt: Date.now() });
         avatarCachePrune(uid, key);
@@ -8345,8 +8274,9 @@ async function resolveAvatarSrc(uid, url) {
       avatarBlobUrlMemo.set(key, blobUrl);
       return blobUrl;
     } catch (err) {
-      avatarBadUrls.add(key);
-      return null;
+      // In Capacitor Android WebView (https://localhost), CORS-restricted hosts
+      // reject fetch(..., { mode: 'cors' }) even though <img> loads them fine.
+      return url;
     } finally {
       avatarFetchInFlight.delete(key);
     }
@@ -8376,8 +8306,12 @@ async function hydrateOneAvatar(el) {
   const img = document.createElement('img');
   img.className = 'av-img';
   img.alt = name;
+  img.referrerPolicy = 'no-referrer';
+  img.onerror = () => {
+    if (src === url) avatarBadUrls.add(avatarCacheKey(uid, url));
+    try { img.remove(); } catch (_) {}
+  };
   img.src = src;
-  img.onerror = () => { try { img.remove(); } catch (_) {} };
   el.appendChild(img);
 }
 
@@ -8399,6 +8333,15 @@ async function setAvatarInto(imgEl, placeholderEl, uid, name, url) {
   if (!url) { showInitials(); return; }
   const src = await resolveAvatarSrc(uid, url);
   if (!src) { showInitials(); return; }
+  imgEl.referrerPolicy = 'no-referrer';
+  imgEl.onerror = () => {
+    if (src === url) avatarBadUrls.add(avatarCacheKey(uid, url));
+    showInitials();
+  };
+  imgEl.onload = () => {
+    imgEl.style.display = 'block';
+    placeholderEl.style.display = 'none';
+  };
   imgEl.src = src;
   imgEl.style.display = 'block';
   placeholderEl.style.display = 'none';
@@ -8759,6 +8702,97 @@ function hydrateBanStateFromLocalCache() {
   }
 }
 
+let androidBackButtonInstalled = false;
+function handleAndroidHardwareBack() {
+  if (typeof isCurrentUserBanned === 'function' && isCurrentUserBanned()) {
+    const repModal = document.getElementById('ban-report-modal');
+    if (repModal && repModal.classList.contains('open')) {
+      closeBanReportSheet();
+      return;
+    }
+    showBannedScreen(currentBan);
+    silenceAllAppMediaForBan();
+    return;
+  }
+  const opNotif = document.getElementById('op-notif-sheet');
+  if (opNotif && opNotif.classList.contains('open')) {
+    if (typeof closeOtherNotifSheet === 'function') closeOtherNotifSheet();
+    return;
+  }
+  const opFollow = document.getElementById('op-follow-sheet');
+  if (opFollow && opFollow.classList.contains('open')) {
+    if (typeof closeOtherFollowSheet === 'function') closeOtherFollowSheet();
+    return;
+  }
+  const sticker = document.getElementById('sticker-picker-modal');
+  if (sticker && sticker.classList.contains('open')) {
+    if (typeof closeStickerPicker === 'function') closeStickerPicker();
+    return;
+  }
+  const svComments = document.getElementById('sv-comments');
+  if (svComments && svComments.classList.contains('open')) {
+    if (typeof closeStoryComments === 'function') closeStoryComments();
+    return;
+  }
+  const openModalIds = [
+    'verify-confirm-modal', 'admin-ban-modal', 'likes-modal', 'comments-modal',
+    'share-modal', 'more-modal', 'chat-modal', 'upload-modal', 'edit-profile-modal', 'notif-modal'
+  ];
+  for (let i = 0; i < openModalIds.length; i++) {
+    const m = document.getElementById(openModalIds[i]);
+    if (m && m.classList.contains('open')) {
+      m.classList.remove('open');
+      if (openModalIds[i] === 'upload-modal' && typeof pauseUploadPreview === 'function') pauseUploadPreview();
+      if (typeof resumeActiveFeedVideo === 'function') resumeActiveFeedVideo();
+      if (typeof resumeActiveHomeTheatreVideo === 'function') resumeActiveHomeTheatreVideo();
+      return;
+    }
+  }
+  const otherProf = document.getElementById('other-profile-modal');
+  if (otherProf && otherProf.classList.contains('open')) {
+    if (typeof closeOtherUserProfile === 'function') closeOtherUserProfile();
+    return;
+  }
+  if (typeof storyViewer !== 'undefined' && storyViewer && storyViewer.open) {
+    if (typeof closeStoryViewer === 'function') closeStoryViewer();
+    return;
+  }
+  if (typeof homeTheatreIsOpen !== 'undefined' && homeTheatreIsOpen) {
+    if (typeof closeHomeTheatre === 'function') closeHomeTheatre();
+    return;
+  }
+  const setupPage = document.getElementById('page-profile-setup');
+  if (setupPage && setupPage.style.display && setupPage.style.display !== 'none') {
+    setupPage.style.display = 'none';
+    return;
+  }
+  const authPage = document.getElementById('page-auth');
+  if (authPage && authPage.style.display && authPage.style.display !== 'none') {
+    if (typeof closeAuthPage === 'function') closeAuthPage();
+    return;
+  }
+  const homePage = document.getElementById('page-home');
+  if (homePage && !homePage.classList.contains('active')) {
+    goPage('home', document.getElementById('nav-home'));
+    return;
+  }
+  try {
+    const AppPlugin = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (AppPlugin && typeof AppPlugin.minimizeApp === 'function') AppPlugin.minimizeApp();
+    else if (AppPlugin && typeof AppPlugin.exitApp === 'function') AppPlugin.exitApp();
+  } catch (_) {}
+}
+function installAndroidBackButtonHandler() {
+  if (androidBackButtonInstalled) return;
+  androidBackButtonInstalled = true;
+  try {
+    const AppPlugin = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (AppPlugin && typeof AppPlugin.addListener === 'function') {
+      AppPlugin.addListener('backButton', handleAndroidHardwareBack);
+    }
+  } catch (_) {}
+}
+
 function installBanBackNavigationGuard() {
   if (banBackLockInstalled) return;
   banBackLockInstalled = true;
@@ -8779,21 +8813,7 @@ function installBanBackNavigationGuard() {
       }
     });
   }
-  try {
-    const AppPlugin = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-    if (AppPlugin && typeof AppPlugin.addListener === 'function') {
-      AppPlugin.addListener('backButton', () => {
-        if (!isCurrentUserBanned()) return;
-        const repModal = document.getElementById('ban-report-modal');
-        if (repModal && repModal.classList.contains('open')) {
-          closeBanReportSheet();
-          return;
-        }
-        showBannedScreen(currentBan);
-        silenceAllAppMediaForBan();
-      });
-    }
-  } catch (_) {}
+  installAndroidBackButtonHandler();
 }
 
 function installBanAudioLockGuard() {
@@ -9416,7 +9436,7 @@ async function syncAuthBan(targetUserId, expiresAt) {
     const { data: { session } } = await supabaseClient.auth.getSession();
     const token = session && session.access_token;
     if (!token) return;
-    const res = await fetch('/api/admin/ban', {
+    const res = await fetch(apiUrl('/api/admin/ban'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ accessToken: token, targetUserId, expiresAt })
@@ -9455,7 +9475,7 @@ async function adminUnbanUser(banId, targetUserId) {
           const { data: { session } } = await supabaseClient.auth.getSession();
           const token = session && session.access_token;
           if (token) {
-            await fetch('/api/admin/unban', {
+            await fetch(apiUrl('/api/admin/unban'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ accessToken: token, targetUserId })
@@ -9992,17 +10012,25 @@ function attachGridMediaShimmer(item, mediaEl) {
     cleared = true;
     item.classList.remove('is-loading');
   };
+  const bindVideo = (vEl) => {
+    if (vEl.readyState >= 1 || vEl.error) { done(); return; }
+    vEl.addEventListener('loadedmetadata', done, { once: true });
+    vEl.addEventListener('loadeddata', done, { once: true });
+    vEl.addEventListener('canplay', done, { once: true });
+    vEl.addEventListener('error', done, { once: true });
+  };
   if (mediaEl.tagName === 'IMG') {
-    if (mediaEl.complete) { done(); return; }
+    if (mediaEl.complete && mediaEl.naturalWidth > 0) { done(); return; }
     mediaEl.addEventListener('load', done, { once: true });
-    mediaEl.addEventListener('error', done, { once: true });
+    mediaEl.addEventListener('error', () => {
+      const rep = item.querySelector('video');
+      if (rep) bindVideo(rep);
+      else done();
+    }, { once: true });
   } else {
-    if (mediaEl.readyState >= 2) { done(); return; }
-    mediaEl.addEventListener('loadeddata', done, { once: true });
-    mediaEl.addEventListener('canplay', done, { once: true });
-    mediaEl.addEventListener('error', done, { once: true });
+    bindVideo(mediaEl);
   }
-  setTimeout(done, 4500);
+  setTimeout(done, 2500);
 }
 
 function renderProfileGrid() {
@@ -10443,9 +10471,26 @@ function getThumbUrl(v) {
   try { thumbUrls[v.id] = URL.createObjectURL(v.thumbnailBlob); } catch (_) { return ''; }
   return thumbUrls[v.id];
 }
+function cloudinaryVideoPosterUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  let u = url.trim();
+  if (u.indexOf('http://res.cloudinary.com/') === 0) u = 'https://' + u.slice(7);
+  if (u.indexOf('res.cloudinary.com') === -1 || u.indexOf('/video/upload/') === -1) return '';
+  const marker = '/video/upload/';
+  const mi = u.indexOf(marker);
+  const head = u.slice(0, mi + marker.length);
+  const tailParts = u.slice(mi + marker.length).split(/[?#]/)[0].split('/');
+  while (tailParts.length > 1 && !/^v\d+$/.test(tailParts[0]) && tailParts[0].indexOf('.') === -1) {
+    tailParts.shift();
+  }
+  const cleanTail = tailParts.join('/').replace(/\.[a-z0-9]+$/i, '.jpg');
+  if (!cleanTail) return '';
+  return head + 'so_0.1,w_480,c_fill,q_auto,f_jpg/' + (cleanTail.endsWith('.jpg') ? cleanTail : cleanTail + '.jpg');
+}
 function videoPosterFor(v) {
   const t = (v && (v.thumbnail_url || getThumbUrl(v))) || '';
-  return isImageUrl(t) ? t : '';
+  if (isImageUrl(t)) return t;
+  return cloudinaryVideoPosterUrl(v && v.videoUrl);
 }
 // Cloudinary serves the uploaded file in its ORIGINAL format unless asked
 // otherwise. A .mov upload stays a .mov — and most Android browsers play
@@ -10632,42 +10677,76 @@ function bestVideoSrc(v) {
   const cands = videoSrcCandidates(v);
   return cands.length ? cands[0] : '';
 }
+function isLocalCapacitorMediaSrc(src) {
+  return typeof src === 'string' && src.indexOf('_capacitor_file_') !== -1;
+}
+function clearLocalMediaWatchdog(vid) {
+  if (vid && vid._rfLocalWatchTimer) {
+    clearTimeout(vid._rfLocalWatchTimer);
+    vid._rfLocalWatchTimer = null;
+  }
+}
+function attachLocalMediaWatchdog(vid, onFallback) {
+  if (!vid || typeof onFallback !== 'function') return;
+  clearLocalMediaWatchdog(vid);
+  const src = (vid.getAttribute && vid.getAttribute('src')) || vid.currentSrc || '';
+  if (!isLocalCapacitorMediaSrc(src)) return;
+  const trigger = () => {
+    clearLocalMediaWatchdog(vid);
+    const cur = (vid.getAttribute && vid.getAttribute('src')) || vid.currentSrc || '';
+    if (!isLocalCapacitorMediaSrc(cur)) return;
+    if (vid.readyState >= 2) return;
+    onFallback();
+  };
+  if (!vid._rfWatchListenersBound) {
+    vid._rfWatchListenersBound = true;
+    const cancelOnReady = () => clearLocalMediaWatchdog(vid);
+    vid.addEventListener('loadeddata', cancelOnReady);
+    vid.addEventListener('canplay', cancelOnReady);
+    vid.addEventListener('playing', cancelOnReady);
+    vid.addEventListener('stalled', () => {
+      const cur = (vid.getAttribute && vid.getAttribute('src')) || vid.currentSrc || '';
+      if (isLocalCapacitorMediaSrc(cur) && vid.readyState < 2 && typeof vid._rfOnLocalFallback === 'function') {
+        clearLocalMediaWatchdog(vid);
+        vid._rfOnLocalFallback();
+      }
+    });
+  }
+  vid._rfOnLocalFallback = onFallback;
+  vid._rfLocalWatchTimer = setTimeout(trigger, 2400);
+}
 // Point a video element at its first candidate and remember the rest
 // for the error handler to try.
 function setVideoSrcWithFallbacks(vid, v) {
   const cands = videoSrcCandidates(v);
   vid._srcFallbacks = cands.slice(1);
-  if (cands.length) { vid.src = cands[0]; return true; }
+  if (cands.length) {
+    vid.src = cands[0];
+    return true;
+  }
   return false;
 }
 // The current source failed: try the next one. Returns false when
 // every candidate is exhausted.
 function tryNextVideoSrc(vid) {
+  clearLocalMediaWatchdog(vid);
   const next = (vid._srcFallbacks || []).shift();
   if (!next) return false;
   try { vid.src = next; vid.load(); } catch (_) {}
   return true;
 }
 
-// Grid thumbnail for one video: a real image when one exists, else a
-// muted looping <video> preview. A video that fails to load hides
-// itself (thumb-error) instead of leaving a black cell.
-function makeGridThumb(v) {
-  const thumb = getThumbUrl(v);
-  if (thumb && isImageUrl(thumb)) {
-    const img = document.createElement('img');
-    img.src = thumb;
-    return img;
-  }
-  const cands = videoSrcCandidates(v);
-  const src = cands.length ? cands[0] : '';
+// Grid thumbnail for one video: crisp image poster when available (including
+// Cloudinary video frame JPGs) with automatic fallback to muted <video> preview.
+function makeGridVideoPreviewEl(v) {
+  const cands = videoSrcCandidates(v).filter(u => !isLocalCapacitorMediaSrc(u));
+  const fallbackCands = cands.length ? cands : videoSrcCandidates(v);
+  const src = fallbackCands.length ? fallbackCands[0] : '';
   if (!src) return null;
   const vid = configureVideoEl(document.createElement('video'), { autoplay: false, muted: true, loop: true, preload: 'metadata' });
-  const toFragSrc = (u) => (u && !u.includes('#')) ? (u + '#t=0.1') : u;
-  vid._thumbFallbacks = cands.slice(1);
+  const toFragSrc = (u) => (u && !isLocalCapacitorMediaSrc(u) && !u.includes('#')) ? (u + '#t=0.1') : u;
+  vid._thumbFallbacks = fallbackCands.slice(1);
   vid.src = toFragSrc(src);
-  const poster = videoPosterFor(v);
-  if (poster) vid.poster = poster;
   vid.addEventListener('error', () => {
     const next = (vid._thumbFallbacks || []).shift();
     if (next) {
@@ -10676,6 +10755,30 @@ function makeGridThumb(v) {
     vid.classList.add('thumb-error');
   });
   return vid;
+}
+function makeGridThumb(v) {
+  const thumb = getThumbUrl(v) || videoPosterFor(v);
+  if (thumb && isImageUrl(thumb)) {
+    const img = document.createElement('img');
+    img.referrerPolicy = 'no-referrer';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = (v && v.caption) ? String(v.caption) : 'Video thumbnail';
+    img.onerror = () => {
+      const parent = img.parentElement;
+      const vid = makeGridVideoPreviewEl(v);
+      if (parent && vid) {
+        img.replaceWith(vid);
+        parent.classList.remove('is-loading');
+      } else {
+        img.style.display = 'none';
+        if (parent) parent.classList.remove('is-loading');
+      }
+    };
+    img.src = thumb;
+    return img;
+  }
+  return makeGridVideoPreviewEl(v);
 }
 
 // Is this video the current user's own upload? Seeds count only when
@@ -10808,7 +10911,14 @@ function fillSlide(slide, v, i) {
   // at mount time; a slide two away mounts with its poster only and
   // gets its source from ensureSrc() when it comes within one step.
   // Five videos decoding at once stalled low-end phones.
-  if (Math.abs(i - activeIdx) <= 1) setVideoSrcWithFallbacks(vid, v);
+  if (Math.abs(i - activeIdx) <= 1) {
+    setVideoSrcWithFallbacks(vid, v);
+    attachLocalMediaWatchdog(vid, () => {
+      if (tryNextVideoSrc(vid)) {
+        if (slide.classList.contains('is-active') && isFeedPageVisible()) vid.play().catch(()=>{});
+      }
+    });
+  }
 
   // A src the browser cannot load must not stay a silent black box:
   // walk the fallback list (rendition → original URL → on-device
@@ -12751,20 +12861,13 @@ async function uploadVideoToCloudinaryWithRetry(file) {
   return finalResponse || {};
 }
 
-// Tier 2 fallback: same-origin Express /api/upload-video when available
-// (skipped on Capacitor localhost/file origins or files > 95 MB).
+// Tier 2 fallback: Express /api/upload-video when available
+// (on Capacitor native origins only used for <= 4 MB files via Vercel; larger go to Supabase Storage).
 function uploadVideoViaBackendApi(file, caption, hashtags) {
   return new Promise(async (resolve, reject) => {
-    const isNativeOrigin = !window.location || window.location.protocol === 'capacitor:' || window.location.protocol === 'file:'
-      || (window.location.hostname === 'localhost' && !window.location.port);
-    if (isNativeOrigin) {
-      const err = new Error('Backend upload endpoint unavailable in native shell');
-      err.isUnavailable = true;
-      reject(err);
-      return;
-    }
-    if (file.size > 95 * 1024 * 1024) {
-      const err = new Error('Video exceeds 95 MB backend fallback limit');
+    const maxBytes = isCapacitorNativeOrigin() ? (4 * 1024 * 1024) : (95 * 1024 * 1024);
+    if (file.size > maxBytes) {
+      const err = new Error('Video exceeds backend fallback limit');
       err.isUnavailable = true;
       reject(err);
       return;
@@ -12781,7 +12884,7 @@ function uploadVideoViaBackendApi(file, caption, hashtags) {
       if (currentAuthUser && currentAuthUser.id) formData.append('user_id', currentAuthUser.id);
 
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/upload-video', true);
+      xhr.open('POST', apiUrl('/api/upload-video'), true);
       xhr.timeout = 300000;
       xhr.upload.addEventListener('progress', updateUploadBarFromEvent);
       xhr.upload.addEventListener('load', () => {
@@ -16306,7 +16409,8 @@ function showCurrentStory() {
       if (vid) {
         vid.playsInline = true;
         vid.muted = !!window._muted;
-        if (meta.posterUrl) vid.poster = meta.posterUrl;
+        const posterUrl = meta.posterUrl || cloudinaryVideoPosterUrl(meta.videoUrl);
+        if (posterUrl) vid.poster = posterUrl;
         const syncVideoDurBadge = () => {
           if (!currentStory() || String(currentStory().id) !== sid) return;
           if (typeof vid.duration === 'number' && isFinite(vid.duration) && vid.duration > 0) {
@@ -16318,7 +16422,31 @@ function showCurrentStory() {
             }
           }
         };
+        const cloudUrl = playableVideoUrl(meta.videoUrl);
+        const localUrl = rfLocalVideoSrc(cloudUrl) || rfLocalVideoSrc(meta.videoUrl);
+        const svCandidates = [];
+        [localUrl, cloudUrl, meta.videoUrl].forEach(u => {
+          if (u && svCandidates.indexOf(u) === -1) svCandidates.push(u);
+        });
+        vid._svFallbacks = svCandidates.slice(1);
+        const tryNextStorySrc = () => {
+          clearLocalMediaWatchdog(vid);
+          if (!currentStory() || String(currentStory().id) !== sid) return false;
+          const nextSrc = (vid._svFallbacks || []).shift();
+          if (nextSrc) {
+            try {
+              vid.src = nextSrc;
+              vid.load();
+              attachLocalMediaWatchdog(vid, tryNextStorySrc);
+              vid.play().catch(() => {});
+            } catch (_) {}
+            return true;
+          }
+          return false;
+        };
         vid.addEventListener('loadedmetadata', syncVideoDurBadge);
+        vid.addEventListener('loadeddata', () => clearLocalMediaWatchdog(vid));
+        vid.addEventListener('canplay', () => clearLocalMediaWatchdog(vid));
         vid.addEventListener('timeupdate', () => {
           if (!currentStory() || String(currentStory().id) !== sid) return;
           syncVideoDurBadge();
@@ -16328,6 +16456,7 @@ function showCurrentStory() {
           }
         });
         vid.addEventListener('playing', () => {
+          clearLocalMediaWatchdog(vid);
           if (!currentStory() || String(currentStory().id) !== sid) return;
           syncVideoDurBadge();
           if (!storyViewer.timer && !storyViewer.paused && !storyViewer.commentsOpen) startStoryTimer();
@@ -16336,20 +16465,13 @@ function showCurrentStory() {
           if (currentStory() && String(currentStory().id) === sid) storyNext();
         });
         vid.addEventListener('error', () => {
+          if (tryNextStorySrc()) return;
           if (!currentStory() || String(currentStory().id) !== sid) return;
-          const nextSrc = (vid._svFallbacks || []).shift();
-          if (nextSrc) {
-            try { vid.src = nextSrc; vid.load(); vid.play().catch(() => {}); } catch (_) {}
-            return;
-          }
           stage.innerHTML = '<div class="sv-msg">Story video couldn&rsquo;t load.</div>';
           startStoryTimer();
         });
-        const primaryUrl = playableVideoUrl(meta.videoUrl);
-        const fallbacks = [];
-        if (meta.videoUrl && meta.videoUrl !== primaryUrl) fallbacks.push(meta.videoUrl);
-        vid._svFallbacks = fallbacks;
-        vid.src = primaryUrl || meta.videoUrl;
+        vid.src = svCandidates[0] || meta.videoUrl;
+        attachLocalMediaWatchdog(vid, tryNextStorySrc);
         const p = vid.play();
         if (p && p.catch) {
           p.catch(() => {
@@ -16364,6 +16486,7 @@ function showCurrentStory() {
       stage.innerHTML = '<img class="sv-img" id="sv-img" alt="">';
       const img = document.getElementById('sv-img');
       if (img) {
+        img.referrerPolicy = 'no-referrer';
         img.onload = () => { if (currentStory() && String(currentStory().id) === sid) startStoryTimer(); };
         img.onerror = () => {
           if (!currentStory() || String(currentStory().id) !== sid) return;
@@ -17028,6 +17151,7 @@ function setupHomeVideo(mediaEl) {
   if (vid.videoWidth && vid.videoHeight) applyVideoAspect();
   vid.addEventListener('loadedmetadata', () => {
     applyVideoAspect();
+    mediaEl.classList.remove('is-loading');
     if (pendingDurReveal && !vid.paused) showHomeDurationBadge();
   });
   vid.addEventListener('loadeddata', () => {
@@ -17077,14 +17201,25 @@ function setupHomeVideo(mediaEl) {
     updateHomePlayIcon(mediaEl);
   });
   if (vid.readyState >= 2 || !vid.paused) setSpinner(false);
+  else if (vid.readyState >= 1) mediaEl.classList.remove('is-loading');
   if (!vid.paused) showHomeDurationBadge();
   updateHomePlayIcon(mediaEl);
-  vid.addEventListener('error', () => {
+  const handleHomeSrcFallback = () => {
     mediaEl.classList.remove('is-loading');
-    if (v && tryNextHomeVideoSrc(vid, v)) return;
+    if (v && tryNextHomeVideoSrc(vid, v)) {
+      if (!vid.paused || currentHomeVideo === vid) vid.play().catch(() => {});
+      return;
+    }
     showHomeVideoError(mediaEl);
+  };
+  vid.addEventListener('error', handleHomeSrcFallback);
+  if (vid.error) handleHomeSrcFallback();
+  attachLocalMediaWatchdog(vid, () => {
+    if (v && tryNextHomeVideoSrc(vid, v)) {
+      if (!vid.paused || currentHomeVideo === vid) vid.play().catch(() => {});
+    }
   });
-  setTimeout(() => mediaEl.classList.remove('is-loading'), 5000);
+  setTimeout(() => mediaEl.classList.remove('is-loading'), 2500);
   const obs = ensureHomeVideoObserver();
   if (obs) obs.observe(vid);
 }
@@ -17336,6 +17471,11 @@ function mountHomeTheatreSlideVideo(idx, isActive) {
     ht.dataset.htSrcSet = src;
     ht.src = src;
     ht.load();
+    attachLocalMediaWatchdog(ht, () => {
+      if (tryNextHomeVideoSrc(ht, v)) {
+        if (idx === homeTheatreActiveIdx) ht.play().catch(() => {});
+      }
+    });
   }
   return ht;
 }
@@ -18209,6 +18349,11 @@ function ensureSrc(s) {
     if (!vid.getAttribute('src')) {
       if (setVideoSrcWithFallbacks(vid, vidObj)) {
         vid.load();
+        attachLocalMediaWatchdog(vid, () => {
+          if (tryNextVideoSrc(vid)) {
+            if (s.classList.contains('is-active') && isFeedPageVisible()) vid.play().catch(()=>{});
+          }
+        });
       }
     }
   }
@@ -18487,6 +18632,97 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+// Hydrate cached profile & counters synchronously before async boot so
+// avatar, name, verified badge and stats paint instantaneously.
+hydrateProfileFromLocalCache();
+if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLocalCache();
+
+(async () => {
+  // Attach push listeners, Android back navigation, and start Supabase session restoration
+  // IMMEDIATELY in parallel with IndexedDB initialization so reload/reopen restores auth fast.
+  attachPushNotificationListeners();
+  if (typeof installAndroidBackButtonHandler === 'function') installAndroidBackButtonHandler();
+  const authReadyPromise = ensureAuthReady();
+  try {
+    await openDB();
+    storageOk = true;
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(_){}
+
+    const rows = await dbGetAll('videos');
+    rows.sort((a,b) => b.ts - a.ts);
+
+    videos = dedupeVideosByUrl(rows);
+
+    // Load profile from IndexedDB (merge without clearing fresher cached stats)
+    const prows = await dbGetAll('profile');
+    prows.forEach(r => {
+      if (r.key === 'id' && r.val) profile.id = r.val;
+      else if (r.key === 'is_verified') profile.is_verified = r.val === true;
+      else if (r.key === 'creator_type') profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(r.val) : (r.val || null);
+      else if (r.key in profile) profile[r.key] = r.val;
+      if (typeof r.key === 'string' && r.key.indexOf('verified_confirmed_') === 0 && r.val) {
+        verifiedConfirmedUsers[r.key.slice('verified_confirmed_'.length)] = true;
+      }
+    });
+    if (profile.id && typeof cacheVerified === 'function') {
+      cacheVerified(profile.id, profile.is_verified === true);
+    }
+    if (profile.id && typeof cacheCreatorType === 'function') {
+      cacheCreatorType(profile.id, profile.creator_type || null);
+    }
+  } catch(e) {
+    console.warn('DB initialization error', e);
+    videos = [];
+  }
+
+  // Hydrate cached remote posts immediately so cold boot has instant content
+  // while live Supabase sync runs in the background.
+  hydrateFeedPostsFromCache();
+  // Videos/posts saved on the phone by the background job (app only).
+  await rfLoadPrefetchIndex();
+  applyForYouRanking();
+  buildFeed();
+  applyProfile();
+  renderProfileGrid();
+  setupHomeHeaderScroll();
+  setupFeedTopbarScroll();
+  goPage('home', document.getElementById('nav-home'));
+
+  // Wait for authoritative session restoration before running signed-in/guest loads.
+  await authReadyPromise;
+  await waitForSessionRestore();
+  switchChatThreadsForCurrentUser();
+  applyProfile();
+  if (currentAuthUser) {
+    await bootstrapAuthenticatedSession(currentAuthUser);
+  } else {
+    await Promise.allSettled([
+      loadPostsFromSupabase(),
+      loadCreatorsFromSupabase()
+    ]);
+    await retryPendingPostUploads();
+    subscribeToPostsRealtime();
+    subscribeToProfilesRealtime();
+  }
+  applyForYouRanking();
+  buildFeed();
+  renderHomeStories();
+  renderHomeFeed();
+  renderCreators();
+  renderDiscover();
+  renderInbox();
+  renderChatThreads();
+  if (!currentAuthUser) {
+    loadUserChatThreadsFromSupabase();
+    subscribeToRealtimeChat();
+  }
+  startChatPolling();
+  setupPushNotifications();
+})();
 </script>
 
 </body>

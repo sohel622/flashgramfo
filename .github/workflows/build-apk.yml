@@ -32,6 +32,21 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/browser @capacitor/app @capacitor/push-notifications
           rm -f capacitor.config.json capacitor.config.ts
           npx cap init "Flashgram" "com.flashgram.app" --web-dir=dist
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path('capacitor.config.json')
+          cfg = json.loads(p.read_text()) if p.exists() else {}
+          srv = cfg.get('server') or {}
+          srv['androidScheme'] = 'https'
+          srv['cleartext'] = True
+          cfg['server'] = srv
+          andr = cfg.get('android') or {}
+          andr['allowMixedContent'] = True
+          andr['webContentsDebuggingEnabled'] = True
+          cfg['android'] = andr
+          p.write_text(json.dumps(cfg, indent=2) + '\n')
+          print('Patched capacitor.config.json:', cfg)
+          PY
           npx cap add android || true
           npx cap sync android
 
@@ -206,6 +221,38 @@ jobs:
               print('AndroidManifest patched for multi-window')
           else:
               print('AndroidManifest already multi-window ready')
+          PY
+
+      - name: Configure Android permissions and hardware acceleration
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          if not p.exists():
+              print('ERROR: AndroidManifest.xml not found')
+              sys.exit(1)
+          s = p.read_text()
+          app_m = re.search(r'<application\b[^>]*>', s)
+          if app_m and 'android:hardwareAccelerated' not in app_m.group(0):
+              new_app = app_m.group(0)[:-1] + ' android:hardwareAccelerated="true">'
+              s = s[:app_m.start()] + new_app + s[app_m.end():]
+              print('Added android:hardwareAccelerated="true" to <application>')
+          perms = [
+              ('android.permission.ACCESS_NETWORK_STATE', '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />'),
+              ('android.permission.POST_NOTIFICATIONS', '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'),
+              ('android.permission.CAMERA', '    <uses-permission android:name="android.permission.CAMERA" />'),
+              ('android.permission.RECORD_AUDIO', '    <uses-permission android:name="android.permission.RECORD_AUDIO" />'),
+              ('android.permission.READ_MEDIA_VIDEO', '    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />'),
+              ('android.permission.READ_MEDIA_IMAGES', '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />'),
+              ('android.permission.READ_EXTERNAL_STORAGE', '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />'),
+          ]
+          missing_lines = [line for name, line in perms if name not in s]
+          if missing_lines:
+              idx = s.find('<application')
+              if idx != -1:
+                  s = s[:idx] + '\n'.join(missing_lines) + '\n\n' + s[idx:]
+                  print(f'Added {len(missing_lines)} AndroidManifest permissions')
+          p.write_text(s)
           PY
 
       - name: Fix Kotlin Version Conflict
