@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_new_post_short">New Post</string>
+    <string name="shortcut_new_post_long">Create a new post</string>
+    <string name="shortcut_messages_short">Messages</string>
+    <string name="shortcut_messages_long">Open messages</string>
+    <string name="shortcut_camera_short">Camera</string>
+    <string name="shortcut_camera_long">Record with camera</string>
+    <string name="shortcut_disabled">Shortcut unavailable</string>
+</resources>

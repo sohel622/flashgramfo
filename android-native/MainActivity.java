@@ -12,8 +12,9 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // Background video saver (see RFPrefetchPlugin / RFPrefetchWorker).
+        // Background video saver (RFPrefetch) and device media/camera permissions (RFMedia).
         registerPlugin(RFPrefetchPlugin.class);
+        registerPlugin(RFMediaPlugin.class);
         super.onCreate(savedInstanceState);
         try {
             WebView webView = getBridge() != null ? getBridge().getWebView() : null;
