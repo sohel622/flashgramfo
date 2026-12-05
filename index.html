@@ -2447,85 +2447,278 @@
       0%, 100% { transform: translateY(0) rotate(-2deg); }
       50% { transform: translateY(-6px) rotate(2deg); }
     }
-    /* Sticker picker bottom sheet (above the chat sheet, z-index 250) */
-    #sticker-picker-modal {
+    /* Shared video preview card in chat */
+    .chat-bubble.video-share-bubble {
+      background: #141418;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 16px;
+      padding: 0;
+      width: min(226px, 66vw);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+    .chat-bubble.video-share-bubble:active {
+      transform: scale(0.98);
+      border-color: rgba(255,45,85,0.55);
+    }
+    .chat-video-thumb {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 9 / 12;
+      max-height: 230px;
+      background: #0a0a0d;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chat-video-thumb img,
+    .chat-video-thumb video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .chat-video-thumb-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.18) 55%, rgba(0,0,0,0.72) 100%);
+      pointer-events: none;
+    }
+    .chat-video-play-badge {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.62);
+      border: 1.5px solid rgba(255,255,255,0.85);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+    .chat-video-play-badge svg {
+      width: 20px;
+      height: 20px;
+      margin-left: 2px;
+    }
+    .chat-video-reel-pill {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0,0,0,0.58);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 3px 7px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      pointer-events: none;
+    }
+    .chat-video-meta {
+      padding: 8px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      background: #141418;
+    }
+    .chat-video-author {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.88);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chat-video-title {
+      font-size: 12px;
+      color: var(--fg2);
+      line-height: 1.32;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .chat-video-note {
+      margin-top: 5px;
+      padding: 7px 11px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.35;
+      max-width: min(226px, 66vw);
+      word-break: break-word;
+    }
+    .chat-msg-row.me .chat-video-note {
+      background: var(--accent);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+      align-self: flex-end;
+    }
+    .chat-msg-row.them .chat-video-note {
+      background: var(--bg3);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-bottom-left-radius: 4px;
+      align-self: flex-start;
+    }
+
+    /* Emoji picker bottom sheet (above chat-modal z-index 250) */
+    #emoji-picker-modal {
       position: fixed;
       inset: 0;
       z-index: 300;
       display: flex;
       align-items: flex-end;
-      background: rgba(0,0,0,0.7);
+      justify-content: center;
+      background: rgba(0,0,0,0.64);
       backdrop-filter: blur(4px);
       opacity: 0;
       pointer-events: none;
-      transition: opacity .22s;
+      transition: opacity .2s;
     }
-    #sticker-picker-modal.open { opacity: 1; pointer-events: auto; }
-    .sticker-sheet {
+    #emoji-picker-modal.open { opacity: 1; pointer-events: auto; }
+    .emoji-sheet {
       width: 100%;
-      max-height: 55vh;
-      background: var(--bg);
+      max-height: 54vh;
+      background: var(--bg2);
+      border-top: 1px solid rgba(255,255,255,0.1);
       border-radius: 20px 20px 0 0;
       display: flex;
       flex-direction: column;
       transform: translateY(100%);
-      transition: transform .28s cubic-bezier(.4,0,.2,1);
+      transition: transform .25s cubic-bezier(.4,0,.2,1);
       overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
-    #sticker-picker-modal.open .sticker-sheet { transform: translateY(0); }
-    .sticker-sheet-header {
+    #emoji-picker-modal.open .emoji-sheet { transform: translateY(0); }
+    .emoji-sheet-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 18px 4px;
+      padding: 6px 16px 4px;
       font-size: 15px;
       font-weight: 700;
       color: #fff;
     }
-    .sticker-sheet-header button {
+    .emoji-sheet-header button {
       background: none;
       border: none;
       color: #fff;
       cursor: pointer;
       display: flex;
       padding: 6px;
+      border-radius: 50%;
     }
-    .sticker-grid {
+    .emoji-sheet-header button:active { background: rgba(255,255,255,0.1); }
+    .emoji-cat-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .emoji-cat-tabs::-webkit-scrollbar { display: none; }
+    .emoji-cat-tab {
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 6px 10px;
+      color: var(--fg2);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font);
+    }
+    .emoji-cat-tab.active {
+      background: rgba(255,45,85,0.18);
+      border-color: rgba(255,45,85,0.5);
+      color: #fff;
+    }
+    .emoji-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 10px;
-      padding: 10px 16px 18px;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      padding: 10px 12px 12px;
       overflow-y: auto;
+      flex: 1;
+      min-height: 140px;
     }
-    .sticker-item {
-      background: rgba(255,255,255,0.06);
+    @media (min-width: 520px) {
+      .emoji-grid { grid-template-columns: repeat(9, 1fr); }
+    }
+    .emoji-item {
+      background: transparent;
       border: none;
-      border-radius: 14px;
+      border-radius: 10px;
       aspect-ratio: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      padding: 6px;
-    }
-    .sticker-item:active { background: rgba(255,255,255,0.14); transform: scale(.94); }
-    .sticker-item img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      animation: sticker-bob 1.8s ease-in-out infinite;
-    }
-    .sticker-emoji-fallback {
-      font-size: 32px;
+      font-size: 25px;
       line-height: 1;
-      animation: sticker-bob 1.8s ease-in-out infinite;
+      cursor: pointer;
+      transition: transform .1s ease, background .12s ease;
     }
-    .sticker-sheet-note {
-      text-align: center;
-      font-size: 12px;
-      color: var(--fg2);
-      padding: 0 16px 16px;
+    .emoji-item:hover { background: rgba(255,255,255,0.08); }
+    .emoji-item:active { background: rgba(255,255,255,0.16); transform: scale(0.9); }
+    .emoji-sheet-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px 12px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      background: var(--bg3);
     }
+    .emoji-draft-preview {
+      flex: 1;
+      min-width: 0;
+      font-size: 13.5px;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(255,255,255,0.06);
+      border-radius: 14px;
+      padding: 7px 12px;
+    }
+    .emoji-draft-preview.empty { color: var(--fg3); }
+    .emoji-draft-count {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--fg3);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .emoji-footer-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .emoji-footer-btn.send { background: var(--accent); }
+    .emoji-footer-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
 
     /* ── MODALS (Upload, Share, Comments, Likes, Edit Profile, Verify Confirm) ── */
     #upload-modal, #share-modal, #comments-modal, #likes-modal, #edit-profile-modal, #more-modal, #admin-ban-modal, #notif-modal, #verify-confirm-modal {
@@ -3610,6 +3803,150 @@
     }
 
     /* Share Sheet */
+    .share-friends-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--fg2);
+    }
+    .share-friends-limit {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--fg3);
+    }
+    .share-friends-limit.limit-reached { color: #ff6b81; }
+    .share-friends-row {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 2px 2px 10px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .share-friends-row::-webkit-scrollbar { display: none; }
+    .share-friend-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 66px;
+      flex-shrink: 0;
+      background: none;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      padding: 4px 2px;
+      font-family: var(--font);
+    }
+    .share-friend-av-wrap {
+      position: relative;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      padding: 2px;
+      border: 2px solid transparent;
+      transition: border-color .15s, transform .15s;
+    }
+    .share-friend-chip.selected .share-friend-av-wrap {
+      border-color: var(--accent);
+      transform: scale(1.04);
+    }
+    .share-friend-check {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg3);
+    }
+    .share-friend-chip.selected .share-friend-check { display: flex; }
+    .share-friend-name {
+      font-size: 11.5px;
+      color: var(--fg2);
+      max-width: 64px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .share-friend-chip.selected .share-friend-name {
+      color: #fff;
+      font-weight: 700;
+    }
+    .share-friends-empty {
+      font-size: 12.5px;
+      color: var(--fg3);
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .share-dm-compose {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .share-dm-compose.open { display: flex; }
+    .share-dm-compose-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--fg2);
+    }
+    .share-dm-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .share-dm-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(255,255,255,0.08);
+      border: none;
+      outline: none;
+      border-radius: 18px;
+      padding: 9px 14px;
+      color: #fff;
+      font-size: 13.5px;
+      font-family: var(--font);
+    }
+    .share-dm-send-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 18px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-family: var(--font);
+    }
+    .share-dm-send-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .share-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; scrollbar-width: none; }
     .share-row::-webkit-scrollbar { display: none; }
     .share-item { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; min-width: 58px; }
@@ -5472,13 +5809,28 @@
 <div id="share-modal" onclick="closeOnBackdrop(event,'share-modal')">
   <div class="modal-sheet" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
-    <div style="font-weight:700;font-size:16px;margin-bottom:14px;">Share Video</div>
+    <div style="font-weight:700;font-size:16px;margin-bottom:12px;">Share Video</div>
+    <div class="share-friends-header">
+      <span>Send to Friends</span>
+      <span class="share-friends-limit" id="shareFriendsLimit"></span>
+    </div>
+    <div id="shareFriendsList"></div>
+    <div class="share-dm-compose" id="shareDmCompose">
+      <div class="share-dm-compose-top">
+        <span id="shareDmTargetLabel">Send to friend</span>
+        <span id="shareDmNoteCount">0/30</span>
+      </div>
+      <div class="share-dm-input-row">
+        <input type="text" id="shareDmNoteInput" class="share-dm-input" placeholder="Add a message… (optional)" oninput="handleShareDmNoteInput()" onkeydown="if(event.key==='Enter')sendSharedVideoToSelectedFriend()">
+        <button type="button" id="shareDmSendBtn" class="share-dm-send-btn" onclick="sendSharedVideoToSelectedFriend()">Send</button>
+      </div>
+    </div>
     <div class="share-row">
+      <div class="share-item" onclick="shareAct('story')"><div class="share-icon-wrap"><span class="material-symbols-rounded">story</span></div><div class="share-item-label">Story</div></div>
       <div class="share-item" onclick="shareAct('copy')"><div class="share-icon-wrap"><span class="material-symbols-rounded">link</span></div><div class="share-item-label">Copy Link</div></div>
       <div class="share-item" onclick="shareAct('native')"><div class="share-icon-wrap"><span class="material-symbols-rounded">share</span></div><div class="share-item-label">Share To…</div></div>
       <div class="share-item" onclick="shareAct('whatsapp')"><div class="share-icon-wrap"><span class="material-symbols-rounded">chat</span></div><div class="share-item-label">WhatsApp</div></div>
       <div class="share-item" onclick="shareAct('sms')"><div class="share-icon-wrap"><span class="material-symbols-rounded">sms</span></div><div class="share-item-label">Message</div></div>
-      <div class="share-item" onclick="shareAct('story')"><div class="share-icon-wrap"><span class="material-symbols-rounded">story</span></div><div class="share-item-label">Story</div></div>
     </div>
     <div class="share-link-row">
       <span class="share-link-url" id="shareUrl">reelflow.app/v/...</span>
@@ -5955,23 +6307,29 @@
       <span id="chat-char-count" class="chat-char-count">0/30</span>
     </div>
     <div class="chat-input-row">
-      <button id="chatStickerBtn" class="chat-sticker-btn" onclick="toggleStickerPicker(event)" aria-label="Stickers" title="Stickers"><span class="material-symbols-rounded">sticker</span></button>
-      <input type="text" id="chatInput" class="chat-input" maxlength="30" placeholder="Send a message…" oninput="updateChatCharCounter()" onkeydown="if(event.key==='Enter')sendChatMessage()">
+      <button id="chatEmojiBtn" class="chat-sticker-btn" onclick="toggleEmojiPicker(event)" aria-label="Emoji" title="Emoji"><span class="material-symbols-rounded">mood</span></button>
+      <input type="text" id="chatInput" class="chat-input" placeholder="Send a message…" oninput="handleChatInputChanged()" onkeydown="if(event.key==='Enter')sendChatMessage()">
       <button id="chatSendBtn" class="chat-send-btn" onclick="sendChatMessage()" aria-label="Send message"><span class="material-symbols-rounded">send</span></button>
     </div>
   </div>
 </div>
 
-<!-- STICKER PICKER BOTTOM SHEET -->
-<div id="sticker-picker-modal" onclick="closeOnBackdrop(event,'sticker-picker-modal')">
-  <div class="sticker-sheet" onclick="event.stopPropagation()">
+<!-- EMOJI PICKER BOTTOM SHEET -->
+<div id="emoji-picker-modal" onclick="closeOnBackdrop(event,'emoji-picker-modal')">
+  <div class="emoji-sheet" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
-    <div class="sticker-sheet-header">
-      <span>Stickers</span>
-      <button onclick="closeStickerPicker()" aria-label="Close stickers"><span class="material-symbols-rounded">close</span></button>
+    <div class="emoji-sheet-header">
+      <span>Emoji</span>
+      <button type="button" onclick="closeEmojiPicker()" aria-label="Close emoji picker"><span class="material-symbols-rounded">close</span></button>
     </div>
-    <div class="sticker-grid" id="stickerGrid"></div>
-    <div class="sticker-sheet-note">Tap a sticker to send it instantly</div>
+    <div class="emoji-cat-tabs" id="emojiCatTabs"></div>
+    <div class="emoji-grid" id="emojiGrid"></div>
+    <div class="emoji-sheet-footer">
+      <div class="emoji-draft-preview empty" id="emojiDraftPreview">Tap an emoji to insert…</div>
+      <span class="emoji-draft-count" id="emojiDraftCount">0/30</span>
+      <button type="button" class="emoji-footer-btn" id="emojiBackspaceBtn" onclick="backspaceChatEmoji()" aria-label="Backspace" title="Backspace"><span class="material-symbols-rounded" style="font-size:18px;">backspace</span></button>
+      <button type="button" class="emoji-footer-btn send" id="emojiSendBtn" onclick="sendEmojiPickerDraft()" aria-label="Send message" title="Send"><span class="material-symbols-rounded" style="font-size:18px;">send</span></button>
+    </div>
   </div>
 </div>
 
@@ -9612,9 +9970,9 @@ function handleAndroidHardwareBack() {
     if (typeof closeOtherFollowSheet === 'function') closeOtherFollowSheet();
     return;
   }
-  const sticker = document.getElementById('sticker-picker-modal');
-  if (sticker && sticker.classList.contains('open')) {
-    if (typeof closeStickerPicker === 'function') closeStickerPicker();
+  const emojiModal = document.getElementById('emoji-picker-modal');
+  if (emojiModal && emojiModal.classList.contains('open')) {
+    if (typeof closeEmojiPicker === 'function') closeEmojiPicker();
     return;
   }
   const svComments = document.getElementById('sv-comments');
@@ -9734,7 +10092,7 @@ async function navigateAppDeepLinkRoute(route) {
   }
   try { if (typeof closeOtherNotifSheet === 'function') closeOtherNotifSheet(); } catch (_) {}
   try { if (typeof closeOtherFollowSheet === 'function') closeOtherFollowSheet(); } catch (_) {}
-  try { if (typeof closeStickerPicker === 'function') closeStickerPicker(); } catch (_) {}
+  try { if (typeof closeEmojiPicker === 'function') closeEmojiPicker(); } catch (_) {}
   try { if (typeof closeStoryViewer === 'function') closeStoryViewer(); } catch (_) {}
   try { if (typeof closeHomeTheatre === 'function') closeHomeTheatre(); } catch (_) {}
   try { if (typeof closeOtherUserProfile === 'function') closeOtherUserProfile(); } catch (_) {}
@@ -15410,12 +15768,247 @@ async function postComment() {
   }
 }
 
+let selectedShareFriendId = null;
+let shareDmSendingInFlight = false;
+
 function openShare(id) {
   window._shareId = id;
-  document.getElementById('shareUrl').textContent = 'reelflow.app/v/' + id;
-  document.getElementById('share-modal').classList.add('open');
+  selectedShareFriendId = null;
+  const noteInp = document.getElementById('shareDmNoteInput');
+  if (noteInp) noteInp.value = '';
+  handleShareDmNoteInput();
+  const compose = document.getElementById('shareDmCompose');
+  if (compose) compose.classList.remove('open');
+  const limitEl = document.getElementById('shareFriendsLimit');
+  if (limitEl) {
+    limitEl.textContent = '';
+    limitEl.classList.remove('limit-reached');
+  }
+  const urlEl = document.getElementById('shareUrl');
+  if (urlEl) urlEl.textContent = 'reelflow.app/v/' + id;
+  renderShareFriendsList();
+  if (currentAuthUser && currentAuthUser.id && typeof loadFollowedFriendsForMessages === 'function') {
+    const myId = String(currentAuthUser.id);
+    if (!followedFriendsList.length || followedFriendsLoadedFor !== myId) {
+      loadFollowedFriendsForMessages(true);
+    }
+  }
+  const modal = document.getElementById('share-modal');
+  if (modal) modal.classList.add('open');
   pauseAllFeedVideos();
   pauseAllHomeVideos();
+}
+
+function renderShareFriendsList() {
+  const host = document.getElementById('shareFriendsList');
+  if (!host) return;
+  const limitEl = document.getElementById('shareFriendsLimit');
+
+  if (!currentAuthUser || !currentAuthUser.id) {
+    if (limitEl) {
+      limitEl.textContent = '';
+      limitEl.classList.remove('limit-reached');
+    }
+    host.innerHTML = '<div class="share-friends-empty"><span>Sign in to send videos directly to friends</span><button type="button" class="copy-btn" onclick="openAuthModal()">Sign In</button></div>';
+    updateShareDmComposeUI();
+    return;
+  }
+
+  if (typeof followedFriendsLoading !== 'undefined' && followedFriendsLoading && (!followedFriendsList || !followedFriendsList.length)) {
+    host.innerHTML = '<div class="share-friends-empty"><span>Loading followed friends…</span></div>';
+    updateShareDmComposeUI();
+    return;
+  }
+
+  if (!followedFriendsList || !followedFriendsList.length) {
+    host.innerHTML = '<div class="share-friends-empty"><span>Follow friends on Home or Discover to send videos in chat</span></div>';
+    updateShareDmComposeUI();
+    return;
+  }
+
+  const row = document.createElement('div');
+  row.className = 'share-friends-row';
+  followedFriendsList.forEach(f => {
+    const uid = String(f.user_id || f.id || '');
+    const cleanHandle = String(f.username || f.handle || '').replace(/^@/, '');
+    const dispName = f.name || cleanHandle || 'Friend';
+    const isSel = selectedShareFriendId && uid.toLowerCase() === String(selectedShareFriendId).toLowerCase();
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'share-friend-chip' + (isSel ? ' selected' : '');
+    btn.onclick = () => selectShareFriend(uid);
+    btn.innerHTML =
+      '<div class="share-friend-av-wrap">' +
+        avatarHTML(uid, dispName, f.avatar_url, 46) +
+        '<span class="share-friend-check"><span class="material-symbols-rounded" style="font-size:13px;font-weight:700;">check</span></span>' +
+      '</div>' +
+      '<span class="share-friend-name">' + escapeHtml(dispName) + verifiedBadgeSlotHTML(uid, f.is_verified || isUserVerified(uid) || isHandleVerified(cleanHandle), cleanHandle) + '</span>';
+    row.appendChild(btn);
+  });
+  host.innerHTML = '';
+  host.appendChild(row);
+  hydrateAvatars(host);
+  refreshAllVerifiedBadgeSlots();
+  updateShareDmComposeUI();
+}
+
+function selectShareFriend(uid) {
+  const target = String(uid || '').trim();
+  if (!target) return;
+  if (selectedShareFriendId && selectedShareFriendId.toLowerCase() === target.toLowerCase()) {
+    selectedShareFriendId = null;
+  } else {
+    selectedShareFriendId = target;
+    if (typeof ensureChatSentCountForPartner === 'function') {
+      ensureChatSentCountForPartner(target).then(() => updateShareDmComposeUI()).catch(() => {});
+    }
+  }
+  renderShareFriendsList();
+}
+
+function handleShareDmNoteInput() {
+  const inp = document.getElementById('shareDmNoteInput');
+  const cnt = document.getElementById('shareDmNoteCount');
+  if (!inp) return;
+  const maxLen = typeof CHAT_MAX_TEXT_LENGTH === 'number' ? CHAT_MAX_TEXT_LENGTH : 30;
+  const chars = Array.from(inp.value || '');
+  if (chars.length > maxLen) {
+    inp.value = chars.slice(0, maxLen).join('');
+  }
+  if (cnt) {
+    cnt.textContent = Math.min(chars.length, maxLen) + '/' + maxLen;
+  }
+}
+
+function updateShareDmComposeUI() {
+  const compose = document.getElementById('shareDmCompose');
+  const limitEl = document.getElementById('shareFriendsLimit');
+  const labelEl = document.getElementById('shareDmTargetLabel');
+  const noteInp = document.getElementById('shareDmNoteInput');
+  const sendBtn = document.getElementById('shareDmSendBtn');
+  if (!compose) return;
+
+  const friend = selectedShareFriendId
+    ? (followedFriendsList || []).find(f => String(f.user_id || f.id || '').toLowerCase() === String(selectedShareFriendId).toLowerCase())
+    : null;
+
+  if (!friend) {
+    compose.classList.remove('open');
+    if (limitEl) {
+      limitEl.textContent = '';
+      limitEl.classList.remove('limit-reached');
+    }
+    return;
+  }
+
+  const partnerId = String(friend.user_id || friend.id || '');
+  const remaining = typeof getChatRemainingForPartner === 'function' ? getChatRemainingForPartner(partnerId) : 10;
+  const maxMsgs = typeof CHAT_MAX_SENT_PER_FRIEND === 'number' ? CHAT_MAX_SENT_PER_FRIEND : 10;
+  const limitReached = remaining <= 0;
+
+  compose.classList.add('open');
+  if (labelEl) {
+    const h = String(friend.username || friend.handle || '').replace(/^@/, '');
+    labelEl.textContent = 'To ' + (friend.name || (h ? '@' + h : 'Friend'));
+  }
+  if (limitEl) {
+    limitEl.textContent = remaining + '/' + maxMsgs + ' left';
+    limitEl.classList.toggle('limit-reached', limitReached);
+  }
+  if (noteInp) {
+    noteInp.disabled = limitReached;
+    noteInp.placeholder = limitReached ? '10/10 message limit reached' : 'Add a message… (optional)';
+  }
+  if (sendBtn) {
+    sendBtn.disabled = limitReached || shareDmSendingInFlight;
+    sendBtn.textContent = shareDmSendingInFlight ? 'Sending…' : 'Send';
+  }
+  handleShareDmNoteInput();
+}
+
+async function sendSharedVideoToSelectedFriend() {
+  if (shareDmSendingInFlight) return false;
+  if (typeof isCurrentUserBanned === 'function' && isCurrentUserBanned()) {
+    showToast('Your account is suspended.');
+    return false;
+  }
+  if (!currentAuthUser || !currentAuthUser.id) {
+    showToast('Please sign in to send videos');
+    if (typeof openAuthModal === 'function') openAuthModal();
+    return false;
+  }
+  const friend = selectedShareFriendId
+    ? (followedFriendsList || []).find(f => String(f.user_id || f.id || '').toLowerCase() === String(selectedShareFriendId).toLowerCase())
+    : null;
+  if (!friend) {
+    showToast('Select a friend to share with');
+    return false;
+  }
+  const shareId = window._shareId;
+  const v = videos.find(x => x && String(x.id) === String(shareId));
+  if (!v) {
+    showToast('Video not found');
+    return false;
+  }
+  const noteInp = document.getElementById('shareDmNoteInput');
+  const note = noteInp ? String(noteInp.value || '').trim() : '';
+  const maxLen = typeof CHAT_MAX_TEXT_LENGTH === 'number' ? CHAT_MAX_TEXT_LENGTH : 30;
+  if (Array.from(note).length > maxLen) {
+    showToast('Messages are limited to ' + maxLen + ' characters');
+    return false;
+  }
+
+  const friendId = String(friend.user_id || friend.id || '');
+  const friendHandle = String(friend.username || friend.handle || '').replace(/^@/, '');
+  const friendName = friend.name || friendHandle || 'Friend';
+
+  shareDmSendingInFlight = true;
+  updateShareDmComposeUI();
+  try {
+    let thread = findChatThreadByPartner(friendId, friendHandle);
+    if (!thread) {
+      thread = {
+        id: 'thread_' + friendId,
+        creatorId: friendId,
+        user_id: friendId,
+        owner_id: getChatOwnerId(),
+        user: friendName,
+        handle: friendHandle,
+        avatar_url: friend.avatar_url || '',
+        messages: []
+      };
+      chatThreads.unshift(thread);
+    }
+
+    const encodedVideo = buildSharedVideoContent(v, note);
+    const ok = await sendChatMessageWithContent({
+      content: encodedVideo,
+      message_type: 'video',
+      note: note,
+      recipient: friend,
+      thread: thread,
+      skipRestoreInput: true
+    });
+    if (!ok) return false;
+
+    recordFeedEvent('share', v);
+    v.shares = (v.shares || 0) + 1;
+    const shc = document.getElementById('shc-' + v.id);
+    if (shc) shc.textContent = fmtC(v.shares);
+    try { if (!v.isSeed) dbPut('videos', v); } catch (_) {}
+
+    if (noteInp) noteInp.value = '';
+    selectedShareFriendId = null;
+    const modal = document.getElementById('share-modal');
+    if (modal) modal.classList.remove('open');
+    resumeActiveFeedVideo();
+    resumeActiveHomeTheatreVideo();
+    showToast('Sent to ' + friendName + '!');
+    return true;
+  } finally {
+    shareDmSendingInFlight = false;
+    updateShareDmComposeUI();
+  }
 }
 
 function resumeActiveHomeTheatreVideo() {
@@ -15447,7 +16040,7 @@ function shareAct(type) {
   }
   resumeActiveFeedVideo();
   resumeActiveHomeTheatreVideo();
-  const v = videos.find(x => x.id === window._shareId);
+  const v = videos.find(x => String(x.id) === String(window._shareId));
   if (v) {
     recordFeedEvent('share', v);
     v.shares = (v.shares || 0) + 1;
@@ -16635,16 +17228,56 @@ function stickerLabelForMessage(m) {
   const s = STICKERS.find(x => x.url === url);
   return s ? s.label : 'Sticker';
 }
-function renderStickerPicker() {
-  const grid = document.getElementById('stickerGrid');
-  if (!grid) return;
-  grid.innerHTML = STICKERS.map((s, i) => `
-    <button type="button" class="sticker-item" onclick="sendSticker('${s.id}')" title="${escapeHtml(s.label)}" aria-label="${escapeHtml(s.label)} sticker">
-      <img src="${s.url}" alt="${escapeHtml(s.label)}" loading="lazy" referrerpolicy="no-referrer" style="animation-delay:${(i % 6) * 0.12}s" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-      <span class="sticker-emoji-fallback" style="display:none">${s.emoji}</span>
-    </button>
-  `).join('');
+const CHAT_VIDEO_SHARE_PREFIX = '__RF_VIDEO__:';
+function isVideoShareMessage(m) {
+  if (!m) return false;
+  if (m.message_type === 'video' || m.message_type === 'shared_video') return true;
+  return typeof m.content === 'string' && m.content.startsWith(CHAT_VIDEO_SHARE_PREFIX);
 }
+function parseSharedVideoMessage(m) {
+  if (!m) return null;
+  const raw = typeof m.content === 'string' ? m.content : '';
+  if (raw.startsWith(CHAT_VIDEO_SHARE_PREFIX)) {
+    try {
+      const obj = JSON.parse(raw.slice(CHAT_VIDEO_SHARE_PREFIX.length));
+      if (obj && typeof obj === 'object') return obj;
+    } catch (_) {}
+  }
+  if (m.message_type === 'video' || m.message_type === 'shared_video') {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') return obj;
+    } catch (_) {
+      return { id: '', url: raw, poster: '', title: 'Shared video', author: '' };
+    }
+  }
+  return null;
+}
+function buildSharedVideoContent(v, note) {
+  const videoUrl = (typeof cloudVideoUrlFor === 'function' ? cloudVideoUrlFor(v) : '') ||
+    (typeof bestVideoSrc === 'function' ? bestVideoSrc(v) : '') ||
+    v.videoUrl || v.video_url || v.url || '';
+  const posterUrl = (typeof storyVideoPosterCandidate === 'function' ? storyVideoPosterCandidate(v, videoUrl) : '') ||
+    (typeof videoPosterFor === 'function' ? videoPosterFor(v) : '') ||
+    v.poster || v.thumbnail_url || '';
+  const authorObj = v.user_id && typeof authorProfileFor === 'function' ? authorProfileFor(v.user_id) : null;
+  const authorHandle = String((authorObj && authorObj.username) || v.username || v.handle || (v.user_id ? authorFallbackHandle(v.user_id) : 'creator')).replace(/^@/, '');
+  const authorName = String((authorObj && (authorObj.display_name || authorObj.full_name)) || v.userDisplayName || v.user || authorHandle).trim();
+  const rawTitle = (v.caption && String(v.caption).trim()) || (v.title && String(v.title).trim()) || ('Video by @' + authorHandle);
+  const cleanNote = String(note || '').trim();
+  const payloadObj = {
+    id: String(v.id || ''),
+    url: String(videoUrl || ''),
+    poster: String(posterUrl || ''),
+    title: String(rawTitle).slice(0, 120),
+    author: authorHandle.slice(0, 40),
+    authorName: authorName.slice(0, 50),
+    authorId: v.user_id ? String(v.user_id) : ''
+  };
+  if (cleanNote) payloadObj.note = cleanNote;
+  return CHAT_VIDEO_SHARE_PREFIX + JSON.stringify(payloadObj);
+}
+
 const CHAT_MAX_SENT_PER_FRIEND = 10;
 const CHAT_MAX_TEXT_LENGTH = 30;
 let followedFriendsList = [];
@@ -16655,9 +17288,109 @@ const chatSentCountCache = new Map();
 const unsupportedMessageColumns = new Set();
 const chatThreadFetchInFlight = new Set();
 
-function toggleStickerPicker(e) {
+const CHAT_EMOJI_CATEGORIES = [
+  {
+    id: 'smileys',
+    icon: '😀',
+    label: 'Smileys',
+    emojis: [
+      '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😋','😛','😜','🤪','😝','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤧','🥵','🥶','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','😤','😡','😠','🤬'
+    ]
+  },
+  {
+    id: 'love',
+    icon: '❤️',
+    label: 'Love',
+    emojis: [
+      '❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','💋','💌','💐','🌹','🌷','💍','💎','🫶','🤝','💑','👩‍❤️‍👨'
+    ]
+  },
+  {
+    id: 'hands',
+    icon: '👍',
+    label: 'Hands',
+    emojis: [
+      '👍','👎','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👋','🤚','🖐️','✋','🖖','👏','🙌','👐','🤲','🙏','✍️','💅','🤳','💪','🫡'
+    ]
+  },
+  {
+    id: 'vibes',
+    icon: '🔥',
+    label: 'Vibes',
+    emojis: [
+      '🔥','✨','⭐','🌟','💫','⚡','💥','💢','💦','💨','🌈','☀️','🌙','🎬','🎥','🎞️','🎧','🎵','🎶','🎤','🎮','🏆','🥇','💯','✅','❌','⚠️','🚀','👑','👀'
+    ]
+  },
+  {
+    id: 'fun',
+    icon: '🎉',
+    label: 'Food & Fun',
+    emojis: [
+      '🎉','🎊','🎈','🎁','🎂','🍰','🍕','🍔','🍟','🌮','🍿','🍩','🍪','🍫','☕','🧋','🥤','🍓','🍉','🍒','🥭','🍍','🥑','🍜','🍣','⚽','🏀','🎯','🎲','🪄'
+    ]
+  },
+  {
+    id: 'animals',
+    icon: '🐱',
+    label: 'Animals',
+    emojis: [
+      '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐔','🐧','🐦','🐤','🦆','🦅','🦉','🦋','🐝','🐢','🐬','🦄'
+    ]
+  }
+];
+let activeEmojiCategory = 'smileys';
+
+function renderEmojiCategoryTabs() {
+  const tabs = document.getElementById('emojiCatTabs');
+  if (!tabs) return;
+  tabs.innerHTML = CHAT_EMOJI_CATEGORIES.map(cat =>
+    '<button type="button" class="emoji-cat-tab' + (cat.id === activeEmojiCategory ? ' active' : '') + '" onclick="selectEmojiCategory(\'' + cat.id + '\')">' +
+      '<span>' + cat.icon + '</span><span>' + escapeHtml(cat.label) + '</span>' +
+    '</button>'
+  ).join('');
+}
+
+function selectEmojiCategory(catId) {
+  activeEmojiCategory = catId || 'smileys';
+  renderEmojiCategoryTabs();
+  renderEmojiGrid();
+}
+
+function renderEmojiGrid() {
+  const grid = document.getElementById('emojiGrid');
+  if (!grid) return;
+  const cat = CHAT_EMOJI_CATEGORIES.find(c => c.id === activeEmojiCategory) || CHAT_EMOJI_CATEGORIES[0];
+  grid.innerHTML = cat.emojis.map(em =>
+    '<button type="button" class="emoji-item" onclick="insertChatEmoji(\'' + em + '\')" aria-label="' + em + '">' + em + '</button>'
+  ).join('');
+}
+
+function updateEmojiDraftFooter() {
+  const inp = document.getElementById('chatInput');
+  const preview = document.getElementById('emojiDraftPreview');
+  const countEl = document.getElementById('emojiDraftCount');
+  const backBtn = document.getElementById('emojiBackspaceBtn');
+  const sendBtn = document.getElementById('emojiSendBtn');
+  if (!preview && !countEl) return;
+  const val = inp ? String(inp.value || '') : '';
+  const charLen = Array.from(val).length;
+  const thread = chatThreads.find(t => t.id === activeChatThreadId);
+  const partnerId = resolveChatPartnerId(thread);
+  const limitReached = partnerId ? getChatRemainingForPartner(partnerId) <= 0 : false;
+  if (preview) {
+    preview.textContent = val || 'Tap an emoji to insert…';
+    preview.classList.toggle('empty', !val);
+  }
+  if (countEl) {
+    countEl.textContent = Math.min(charLen, CHAT_MAX_TEXT_LENGTH) + '/' + CHAT_MAX_TEXT_LENGTH;
+  }
+  if (backBtn) backBtn.disabled = limitReached || charLen === 0;
+  if (sendBtn) sendBtn.disabled = limitReached || !val.trim();
+}
+
+function toggleEmojiPicker(e) {
   if (e) e.stopPropagation();
-  const modal = document.getElementById('sticker-picker-modal');
+  const modal = document.getElementById('emoji-picker-modal');
   if (!modal) return;
   if (modal.classList.contains('open')) {
     modal.classList.remove('open');
@@ -16667,25 +17400,71 @@ function toggleStickerPicker(e) {
       showToast('10/10 message limit reached for this friend');
       return;
     }
-    renderStickerPicker();
+    renderEmojiCategoryTabs();
+    renderEmojiGrid();
+    updateEmojiDraftFooter();
     modal.classList.add('open');
   }
 }
-function closeStickerPicker() {
-  const modal = document.getElementById('sticker-picker-modal');
+
+function closeEmojiPicker() {
+  const modal = document.getElementById('emoji-picker-modal');
   if (modal) modal.classList.remove('open');
 }
-async function sendSticker(stickerId) {
-  const sticker = STICKERS.find(s => s.id === stickerId);
-  if (!sticker) return;
-  closeStickerPicker();
-  await sendChatMessageWithContent({
-    content: sticker.url,
-    message_type: 'sticker',
-    sticker_url: sticker.url,
-    sticker_id: sticker.id
-  });
+
+function insertChatEmoji(emoji) {
+  if (!emoji) return;
+  const thread = chatThreads.find(t => t.id === activeChatThreadId);
+  const partnerId = resolveChatPartnerId(thread);
+  if (partnerId && getChatRemainingForPartner(partnerId) <= 0) {
+    showToast('10/10 message limit reached for this friend');
+    closeEmojiPicker();
+    return;
+  }
+  const inp = document.getElementById('chatInput');
+  if (!inp) return;
+  const currentVal = String(inp.value || '');
+  const curChars = Array.from(currentVal);
+  const addChars = Array.from(String(emoji));
+  if (curChars.length + addChars.length > CHAT_MAX_TEXT_LENGTH) {
+    showToast('Messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
+    return;
+  }
+  const start = typeof inp.selectionStart === 'number' ? inp.selectionStart : currentVal.length;
+  const end = typeof inp.selectionEnd === 'number' ? inp.selectionEnd : currentVal.length;
+  const nextVal = currentVal.slice(0, start) + emoji + currentVal.slice(end);
+  inp.value = nextVal;
+  if (typeof inp.setSelectionRange === 'function') {
+    const pos = start + emoji.length;
+    try { inp.setSelectionRange(pos, pos); } catch (_) {}
+  }
+  updateChatCharCounter();
+  updateEmojiDraftFooter();
 }
+
+function backspaceChatEmoji() {
+  const inp = document.getElementById('chatInput');
+  if (!inp || !inp.value) return;
+  const chars = Array.from(inp.value);
+  chars.pop();
+  inp.value = chars.join('');
+  updateChatCharCounter();
+  updateEmojiDraftFooter();
+}
+
+async function sendEmojiPickerDraft() {
+  const inp = document.getElementById('chatInput');
+  if (!inp || !String(inp.value || '').trim()) return;
+  const ok = await sendChatMessage();
+  if (ok) {
+    closeEmojiPicker();
+  } else {
+    updateEmojiDraftFooter();
+  }
+}
+
+function toggleStickerPicker(e) { return toggleEmojiPicker(e); }
+function closeStickerPicker() { return closeEmojiPicker(); }
 
 function getChatSentCountForPartner(partnerId) {
   const key = chatPartnerKey(partnerId);
@@ -16734,6 +17513,18 @@ async function ensureChatSentCountForPartner(partnerId) {
   return await loadSentMessageCountForPartner(partnerId);
 }
 
+function handleChatInputChanged() {
+  const inp = document.getElementById('chatInput');
+  if (inp) {
+    const chars = Array.from(inp.value || '');
+    if (chars.length > CHAT_MAX_TEXT_LENGTH) {
+      inp.value = chars.slice(0, CHAT_MAX_TEXT_LENGTH).join('');
+    }
+  }
+  updateChatCharCounter();
+  updateEmojiDraftFooter();
+}
+
 function updateChatCharCounter() {
   const inp = document.getElementById('chatInput');
   const counter = document.getElementById('chat-char-count');
@@ -16749,7 +17540,7 @@ function updateChatLimitUI() {
   const txt = document.getElementById('chat-limit-text');
   const inp = document.getElementById('chatInput');
   const sendBtn = document.getElementById('chatSendBtn');
-  const stickerBtn = document.getElementById('chatStickerBtn');
+  const emojiBtn = document.getElementById('chatEmojiBtn') || document.getElementById('chatStickerBtn');
   const thread = chatThreads.find(t => t.id === activeChatThreadId);
   const partnerId = resolveChatPartnerId(thread);
   const sent = partnerId ? getChatSentCountForPartner(partnerId) : 0;
@@ -16767,8 +17558,9 @@ function updateChatLimitUI() {
     inp.placeholder = limitReached ? '10/10 message limit reached' : 'Send a message…';
   }
   if (sendBtn) sendBtn.disabled = limitReached;
-  if (stickerBtn) stickerBtn.disabled = limitReached;
+  if (emojiBtn) emojiBtn.disabled = limitReached;
   updateChatCharCounter();
+  updateEmojiDraftFooter();
 }
 
 async function loadFollowedFriendsForMessages(force) {
@@ -16872,6 +17664,10 @@ async function loadFollowedFriendsForMessages(force) {
       followedFriendsLoading = false;
       if (followedFriendsLoadPromise === run) followedFriendsLoadPromise = null;
       renderChatThreads();
+      const shareModal = document.getElementById('share-modal');
+      if (shareModal && shareModal.classList.contains('open') && typeof renderShareFriendsList === 'function') {
+        renderShareFriendsList();
+      }
     }
     return followedFriendsList;
   })();
@@ -16957,9 +17753,17 @@ function renderChatThreads() {
 
     friendEntries.forEach(({ friend: f, lastMsg }) => {
       const cleanHandle = String(f.username || '').replace(/^@/, '');
-      const lastText = lastMsg
-        ? (isStickerMessage(lastMsg) ? '\u{1F3A8} ' + stickerLabelForMessage(lastMsg) : (lastMsg.content || lastMsg.text || ''))
-        : 'Tap to send a message';
+      let lastText = 'Tap to send a message';
+      if (lastMsg) {
+        if (isVideoShareMessage(lastMsg)) {
+          const vm = parseSharedVideoMessage(lastMsg) || {};
+          lastText = '🎬 ' + (vm.note ? vm.note : (vm.title || 'Shared a video'));
+        } else if (isStickerMessage(lastMsg)) {
+          lastText = '🎨 ' + stickerLabelForMessage(lastMsg);
+        } else {
+          lastText = lastMsg.content || lastMsg.text || '';
+        }
+      }
       const displayTime = lastMsg ? formatRelativeTime(lastMsg.created_at || lastMsg.time) : '';
       const row = document.createElement('div');
       row.className = 'chat-thread-item';
@@ -16996,7 +17800,15 @@ function renderChatThreads() {
       const pid = t.user_id || t.creatorId || '';
       const cleanHandle = String(t.handle || '').replace(/^@/, '');
       const lastMsg = t.messages[t.messages.length - 1] || { text: 'No messages yet', content: 'No messages yet', time: '' };
-      const lastText = isStickerMessage(lastMsg) ? '\u{1F3A8} ' + stickerLabelForMessage(lastMsg) : (lastMsg.content || lastMsg.text || 'No messages yet');
+      let lastText = 'No messages yet';
+      if (isVideoShareMessage(lastMsg)) {
+        const vm = parseSharedVideoMessage(lastMsg) || {};
+        lastText = '🎬 ' + (vm.note ? vm.note : (vm.title || 'Shared a video'));
+      } else if (isStickerMessage(lastMsg)) {
+        lastText = '🎨 ' + stickerLabelForMessage(lastMsg);
+      } else {
+        lastText = lastMsg.content || lastMsg.text || 'No messages yet';
+      }
       const displayTime = lastMsg.created_at || lastMsg.time ? formatRelativeTime(lastMsg.created_at || lastMsg.time) : '';
       const row = document.createElement('div');
       row.className = 'chat-thread-item';
@@ -17219,13 +18031,78 @@ function openChat(threadId) {
 
 function closeChat() {
   stopActiveChatFastPoll();
-  closeStickerPicker();
+  closeEmojiPicker();
   document.getElementById('chat-modal').classList.remove('open');
   activeChatThreadId = null;
   activeChatRecipient = null;
   resumeActiveFeedVideo();
   resumeActiveHomeTheatreVideo();
   if (typeof scheduleHomePlaybackSync === 'function') scheduleHomePlaybackSync();
+}
+
+async function openSharedVideoFromChat(encodedOrObj) {
+  let meta = null;
+  if (encodedOrObj && typeof encodedOrObj === 'object') {
+    meta = encodedOrObj;
+  } else if (typeof encodedOrObj === 'string') {
+    try { meta = JSON.parse(decodeURIComponent(encodedOrObj)); } catch (_) {}
+  }
+  if (!meta) return false;
+
+  const prevThreadId = activeChatThreadId;
+  const postId = meta.id ? String(meta.id) : '';
+  let postObj = postId ? videos.find(x => x && String(x.id) === postId) : null;
+
+  if (!postObj && postId && supabaseClient && !supabaseClient.isLocalAdapter) {
+    try {
+      const { data } = await supabaseClient.from('posts').select('*').eq('id', postId).maybeSingle();
+      if (data && data.video_url && typeof mapPostToVideo === 'function') {
+        const myId = currentAuthUser ? String(currentAuthUser.id).toLowerCase() : null;
+        postObj = mapPostToVideo(data, myId);
+      }
+    } catch (_) {}
+  }
+
+  if (!postObj && meta.url) {
+    postObj = {
+      id: postId || ('shared_' + Date.now()),
+      user_id: meta.authorId || '',
+      username: meta.author || 'creator',
+      handle: meta.author || 'creator',
+      user: meta.authorName || meta.author || 'Creator',
+      userDisplayName: meta.authorName || meta.author || 'Creator',
+      caption: meta.title || 'Shared video',
+      videoUrl: meta.url,
+      video_url: meta.url,
+      url: meta.url,
+      poster: meta.poster || '',
+      thumbnail_url: meta.poster || '',
+      likes: 0,
+      shares: 0,
+      liked: false,
+      userComments: [],
+      isSeed: true
+    };
+  }
+
+  if (!postObj) {
+    showToast('This shared video is unavailable');
+    return false;
+  }
+
+  if (prevThreadId) {
+    homeTheatreReturnChatThreadId = prevThreadId;
+    closeChat();
+  }
+  if (typeof openHomeTheatreForPost === 'function') {
+    openHomeTheatreForPost(postObj);
+    return true;
+  }
+  if (postObj.id) {
+    openInFeed(postObj.id);
+    return true;
+  }
+  return false;
 }
 
 function renderChatMessages(thread) {
@@ -17247,7 +18124,7 @@ function renderChatMessages(thread) {
     emptyRow.style.cssText = 'text-align:center;color:var(--fg3);padding:30px 10px;font-size:13px;';
     emptyRow.innerHTML = `
       <div style="font-weight:700;margin-bottom:4px;color:#fff;">Say hello to ${escapeHtml(recipientName)}! 👋</div>
-      <div>Send up to 10 messages or stickers (max 30 characters per text)</div>
+      <div>Send up to 10 messages, emojis, or videos (max 30 characters per text)</div>
     `;
     container.appendChild(emptyRow);
   }
@@ -17257,7 +18134,9 @@ function renderChatMessages(thread) {
     const senderName = m.sender_name || (isMe ? myName : recipientName);
     const senderAvatar = m.sender_avatar || (isMe ? myAvatar : recipientAvatar);
     const msgTime = formatChatTime(m.created_at || m.time);
-    const sticker = isStickerMessage(m);
+    const videoShare = isVideoShareMessage(m);
+    const videoMeta = videoShare ? parseSharedVideoMessage(m) : null;
+    const sticker = !videoShare && isStickerMessage(m);
     const stickerUrl = stickerUrlForMessage(m);
     const stickerEmoji = sticker ? ((STICKERS.find(s => s.url === stickerUrl) || {}).emoji || '🎨') : '';
 
@@ -17272,14 +18151,44 @@ function renderChatMessages(thread) {
           avatarHTML(m.sender_id || (isMe ? myId : (thread.user_id || thread.creatorId || '')), senderName, senderAvatar, 30) +
         '</div>'
       : '<div class="chat-bubble-av-wrap chat-bubble-av-hidden" aria-hidden="true"></div>';
-    const bubbleHtml = sticker
-      ? '<div class="chat-bubble sticker-bubble">' +
+
+    let bubbleHtml = '';
+    if (videoMeta) {
+      const safeEncoded = encodeURIComponent(JSON.stringify(videoMeta)).replace(/'/g, '%27');
+      const vPoster = videoMeta.poster && /^https?:\/\//i.test(videoMeta.poster) ? escapeHtml(videoMeta.poster) : '';
+      const vUrl = videoMeta.url && /^https?:\/\//i.test(videoMeta.url) ? escapeHtml(videoMeta.url) : '';
+      const mediaHtml = vPoster
+        ? '<img src="' + vPoster + '" alt="' + escapeHtml(videoMeta.title || 'Shared video') + '" loading="lazy">'
+        : (vUrl
+            ? '<video src="' + vUrl + '#t=0.1" muted playsinline preload="metadata"></video>'
+            : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--fg3);"><span class="material-symbols-rounded" style="font-size:36px;">movie</span></div>');
+      const authorTag = videoMeta.author ? '@' + String(videoMeta.author).replace(/^@/, '') : 'Reel';
+      const titleTxt = videoMeta.title || 'Watch shared video';
+      const noteHtml = videoMeta.note ? '<div class="chat-video-note">' + escapeHtml(videoMeta.note) + '</div>' : '';
+      bubbleHtml =
+        '<div class="chat-bubble video-share-bubble" role="button" tabindex="0" onclick="openSharedVideoFromChat(\'' + safeEncoded + '\')" aria-label="Play shared video">' +
+          '<div class="chat-video-thumb">' +
+            mediaHtml +
+            '<div class="chat-video-thumb-scrim"></div>' +
+            '<span class="chat-video-reel-pill"><span class="material-symbols-rounded" style="font-size:12px;">smart_display</span>Reel</span>' +
+            '<span class="chat-video-play-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg></span>' +
+          '</div>' +
+          '<div class="chat-video-meta">' +
+            '<div class="chat-video-author">' + escapeHtml(authorTag) + '</div>' +
+            '<div class="chat-video-title">' + escapeHtml(titleTxt) + '</div>' +
+          '</div>' +
+        '</div>' +
+        noteHtml;
+    } else if (sticker) {
+      bubbleHtml = '<div class="chat-bubble sticker-bubble">' +
           (stickerUrl
             ? '<img src="' + stickerUrl + '" class="chat-sticker-img" alt="' + escapeHtml(stickerLabelForMessage(m)) + '" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\';">' +
               '<span class="chat-sticker-emoji" style="display:none">' + stickerEmoji + '</span>'
             : '<span class="chat-sticker-emoji">' + stickerEmoji + '</span>') +
-        '</div>'
-      : '<div class="chat-bubble ' + (isMe ? 'me' : 'them') + '">' + escapeHtml(m.content || m.text || '') + '</div>';
+        '</div>';
+    } else {
+      bubbleHtml = '<div class="chat-bubble ' + (isMe ? 'me' : 'them') + '">' + escapeHtml(m.content || m.text || '') + '</div>';
+    }
 
     if (!isMe) {
       row.innerHTML = avatarHtml + '<div class="chat-bubble-col">' + bubbleHtml + '<div class="chat-bubble-timestamp">' + escapeHtml(msgTime) + '</div></div>';
@@ -17326,20 +18235,22 @@ async function resolveChatRecipientId(recipient, thread) {
 }
 
 async function sendChatMessage() {
-  if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return; }
+  if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return false; }
   const inp = document.getElementById('chatInput');
-  if (!inp) return;
+  if (!inp) return false;
   const text = (inp.value || '').trim();
-  if (!text) return;
+  if (!text) return false;
   if (Array.from(text).length > CHAT_MAX_TEXT_LENGTH) {
     showToast('Messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
-    return;
+    return false;
   }
   const ok = await sendChatMessageWithContent({ content: text, message_type: 'text' });
   if (ok) {
     inp.value = '';
     updateChatCharCounter();
+    updateEmojiDraftFooter();
   }
+  return ok;
 }
 
 async function sendChatMessageWithContent(opts) {
@@ -17351,12 +18262,20 @@ async function sendChatMessageWithContent(opts) {
     return false;
   }
 
-  const thread = chatThreads.find(t => t.id === activeChatThreadId);
-  if (!thread) return false;
+  const targetThread = (opts && opts.thread) || chatThreads.find(t => t.id === activeChatThreadId);
+  const targetRecipient = (opts && opts.recipient) || activeChatRecipient;
+  if (!targetThread) return false;
 
   const isSticker = (opts && opts.message_type === 'sticker') || Boolean(opts && opts.sticker_url);
-  if (!isSticker && Array.from(content).length > CHAT_MAX_TEXT_LENGTH) {
+  const isVideoShare = (opts && (opts.message_type === 'video' || opts.message_type === 'shared_video')) ||
+    (typeof content === 'string' && content.startsWith(CHAT_VIDEO_SHARE_PREFIX));
+
+  if (!isSticker && !isVideoShare && Array.from(content).length > CHAT_MAX_TEXT_LENGTH) {
     showToast('Text messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
+    return false;
+  }
+  if (isVideoShare && opts && opts.note && Array.from(String(opts.note)).length > CHAT_MAX_TEXT_LENGTH) {
+    showToast('Messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
     return false;
   }
 
@@ -17365,18 +18284,18 @@ async function sendChatMessageWithContent(opts) {
   const googleMeta = extractGoogleUserMetadata(currentAuthUser);
   const myAvatar = profile.avatar_url || (googleMeta && googleMeta.avatarUrl) || '';
 
-  const recipientId = await resolveChatRecipientId(activeChatRecipient, thread);
+  const recipientId = await resolveChatRecipientId(targetRecipient, targetThread);
   if (!recipientId) {
     showToast('Could not reach this friend — their profile is missing a user ID.', 5000);
     return false;
   }
-  if (thread.user_id !== recipientId) thread.user_id = recipientId;
-  if (thread.creatorId !== recipientId) thread.creatorId = recipientId;
-  if (activeChatRecipient && !activeChatRecipient.user_id) activeChatRecipient.user_id = recipientId;
+  if (targetThread.user_id !== recipientId) targetThread.user_id = recipientId;
+  if (targetThread.creatorId !== recipientId) targetThread.creatorId = recipientId;
+  if (targetRecipient && !targetRecipient.user_id) targetRecipient.user_id = recipientId;
 
   const currentSentCount = await ensureChatSentCountForPartner(recipientId);
   if (currentSentCount >= CHAT_MAX_SENT_PER_FRIEND) {
-    updateChatLimitUI();
+    if (activeChatThreadId === targetThread.id) updateChatLimitUI();
     showToast('Limit reached: you can send up to 10 messages to this friend.', 5000);
     return false;
   }
@@ -17384,6 +18303,7 @@ async function sendChatMessageWithContent(opts) {
   const partnerKey = chatPartnerKey(recipientId);
   chatSentCountCache.set(partnerKey, { count: currentSentCount + 1, synced: true });
 
+  const msgType = isSticker ? 'sticker' : (isVideoShare ? 'video' : 'text');
   const nowIso = new Date().toISOString();
   const clientMsgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
 
@@ -17393,8 +18313,8 @@ async function sendChatMessageWithContent(opts) {
     receiver_id: String(recipientId),
     sender: 'me',
     content: content,
-    text: isSticker ? '' : content,
-    message_type: isSticker ? 'sticker' : 'text',
+    text: (isSticker || isVideoShare) ? '' : content,
+    message_type: msgType,
     sticker_url: (opts && opts.sticker_url) || null,
     sticker_id: (opts && opts.sticker_id) || null,
     sender_name: myName,
@@ -17403,11 +18323,13 @@ async function sendChatMessageWithContent(opts) {
     time: 'Just now'
   };
 
-  thread.messages.push(newMsg);
+  targetThread.messages.push(newMsg);
   markChatMessageSeen(newMsg);
-  renderChatMessages(thread);
+  if (activeChatThreadId === targetThread.id) {
+    renderChatMessages(targetThread);
+    updateChatLimitUI();
+  }
   renderChatThreads();
-  updateChatLimitUI();
   saveChatThreadsToStorage();
 
   if (supabaseClient) {
@@ -17416,7 +18338,7 @@ async function sendChatMessageWithContent(opts) {
         sender_id: myId,
         receiver_id: String(recipientId),
         content: content,
-        message_type: isSticker ? 'sticker' : 'text',
+        message_type: msgType,
         created_at: nowIso
       };
       if (!unsupportedMessageColumns.has('sender_name') && myName) payload.sender_name = myName;
@@ -17437,19 +18359,22 @@ async function sendChatMessageWithContent(opts) {
       return true;
     } catch (err) {
       console.warn('Supabase message save error:', err);
-      const idx = thread.messages.indexOf(newMsg);
-      if (idx >= 0) thread.messages.splice(idx, 1);
+      const idx = targetThread.messages.indexOf(newMsg);
+      if (idx >= 0) targetThread.messages.splice(idx, 1);
       seenChatMessageIds.delete(String(clientMsgId));
       chatSentCountCache.set(partnerKey, { count: Math.max(0, currentSentCount), synced: false });
       saveChatThreadsToStorage();
-      renderChatMessages(thread);
+      if (activeChatThreadId === targetThread.id) {
+        renderChatMessages(targetThread);
+        updateChatLimitUI();
+      }
       renderChatThreads();
-      updateChatLimitUI();
-      if (!isSticker) {
+      if (!isSticker && !isVideoShare && !(opts && opts.skipRestoreInput)) {
         const inp = document.getElementById('chatInput');
         if (inp && !inp.value) {
           inp.value = content;
           updateChatCharCounter();
+          updateEmojiDraftFooter();
         }
       }
       const errMsg = (err && (err.message || err.details || err.hint)) || 'Failed to send message';
@@ -17601,6 +18526,7 @@ function handleIncomingRealtimeMessage(rawMsg) {
   if (!isMe && rawMsg.sender_avatar) thread.avatar_url = rawMsg.sender_avatar;
   if (!isMe && rawMsg.sender_name && (!thread.user || thread.user === 'Creator')) thread.user = rawMsg.sender_name;
 
+  const detectedType = rawMsg.message_type || (isVideoShareMessage(rawMsg) ? 'video' : (rawMsg.sticker_url || STICKER_URL_SET.has(rawMsg.content) ? 'sticker' : 'text'));
   const newMsg = {
     id: rawMsg.id || ('rt_' + Date.now()),
     sender_id: senderId,
@@ -17608,8 +18534,8 @@ function handleIncomingRealtimeMessage(rawMsg) {
     sender: isMe ? 'me' : 'them',
     content: rawMsg.content,
     text: rawMsg.content,
-    message_type: rawMsg.message_type || (rawMsg.sticker_url || STICKER_URL_SET.has(rawMsg.content) ? 'sticker' : 'text'),
-    sticker_url: rawMsg.sticker_url || (rawMsg.message_type === 'sticker' ? rawMsg.content : null),
+    message_type: detectedType,
+    sticker_url: rawMsg.sticker_url || (detectedType === 'sticker' ? rawMsg.content : null),
     sticker_id: rawMsg.sticker_id || null,
     sender_name: rawMsg.sender_name,
     sender_avatar: rawMsg.sender_avatar,
@@ -17683,6 +18609,7 @@ async function loadSupabaseMessagesForThread(thread) {
       const exists = thread.messages.some(m => chatMessagesAreSame(m, row));
       if (!exists) {
         const isMe = String(row.sender_id || '').toLowerCase() === myIdLower;
+        const rowType = row.message_type || (isVideoShareMessage(row) ? 'video' : (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'));
         const msg = {
           id: row.id,
           sender_id: row.sender_id,
@@ -17690,8 +18617,8 @@ async function loadSupabaseMessagesForThread(thread) {
           sender: isMe ? 'me' : 'them',
           content: row.content,
           text: row.content,
-          message_type: row.message_type || (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'),
-          sticker_url: row.sticker_url || (row.message_type === 'sticker' ? row.content : null),
+          message_type: rowType,
+          sticker_url: row.sticker_url || (rowType === 'sticker' ? row.content : null),
           sticker_id: row.sticker_id || null,
           sender_name: row.sender_name,
           sender_avatar: row.sender_avatar,
@@ -17756,6 +18683,7 @@ async function loadUserChatThreadsFromSupabase() {
         const isMe = String(row.sender_id || '').toLowerCase() === myIdLower;
         const partnerId = isMe ? String(row.receiver_id) : String(row.sender_id);
         if (!grouped[partnerId]) grouped[partnerId] = [];
+        const rowType = row.message_type || (isVideoShareMessage(row) ? 'video' : (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'));
         grouped[partnerId].push({
           id: row.id,
           sender_id: row.sender_id,
@@ -17763,8 +18691,8 @@ async function loadUserChatThreadsFromSupabase() {
           sender: isMe ? 'me' : 'them',
           content: row.content,
           text: row.content,
-          message_type: row.message_type || (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'),
-          sticker_url: row.sticker_url || (row.message_type === 'sticker' ? row.content : null),
+          message_type: rowType,
+          sticker_url: row.sticker_url || (rowType === 'sticker' ? row.content : null),
           sticker_id: row.sticker_id || null,
           sender_name: row.sender_name,
           sender_avatar: row.sender_avatar,
@@ -19627,6 +20555,7 @@ function pauseAllHomeVideos() {
 let homeTheatrePostId = null;
 let homeTheatreOpenedPostId = null;
 let homeTheatreReturnVideo = null;
+let homeTheatreReturnChatThreadId = null;
 let homeTheatreJustOpened = false;
 let homeTheatreIsOpen = false;
 let homeTheatreScrollTop = 0;
@@ -19649,7 +20578,10 @@ function homeTheatreVideo() {
   return slide ? slide.querySelector('video') : null;
 }
 function homeTheatrePost() {
-  return homeTheatrePostId ? videos.find(x => String(x.id) === String(homeTheatrePostId)) : null;
+  if (!homeTheatrePostId) return null;
+  return videos.find(x => x && String(x.id) === String(homeTheatrePostId))
+    || (Array.isArray(homeTheatrePosts) ? homeTheatrePosts.find(x => x && String(x.id) === String(homeTheatrePostId)) : null)
+    || null;
 }
 
 function updateHomeTheatreTimeForSlide(slide) {
@@ -20030,6 +20962,39 @@ function openHomeTheatre(mediaEl) {
   });
 }
 
+function openHomeTheatreForPost(postObj) {
+  if (!postObj) return;
+  homeTheatrePosts = [postObj];
+  homeTheatrePostId = String(postObj.id || '');
+  homeTheatreOpenedPostId = String(postObj.id || '');
+  homeTheatreReturnVideo = null;
+  homeTheatreIsOpen = true;
+  homeTheatreActiveIdx = -1;
+
+  pauseAllHomeVideos();
+  pauseAllFeedVideos();
+
+  const viewer = document.getElementById('home-theatre');
+  const scroller = homeTheatreScroller();
+  if (!viewer || !scroller) return;
+
+  scroller.innerHTML = homeTheatrePosts.map((post, idx) => homeTheatreSlideHTML(post, idx)).join('');
+  viewer.classList.add('open');
+  viewer.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('ht-open');
+  hydrateAvatars(viewer);
+  refreshAllVerifiedBadgeSlots();
+
+  homeTheatreProgrammaticScroll = true;
+  scroller.scrollTop = 0;
+  attachHomeTheatreScrollWatchers();
+  activateHomeTheatreSlide(0, true);
+  requestAnimationFrame(() => {
+    if (scroller) scroller.scrollTop = 0;
+    setTimeout(() => { homeTheatreProgrammaticScroll = false; }, 80);
+  });
+}
+
 function closeHomeTheatre() {
   clearTimeout(homeTheatreScrollSettleTimer);
   homeTheatreScrollSettleTimer = null;
@@ -20092,6 +21057,9 @@ function closeHomeTheatre() {
   homeTheatrePosts = [];
   homeTheatreActiveIdx = -1;
 
+  const returnChatId = homeTheatreReturnChatThreadId;
+  homeTheatreReturnChatThreadId = null;
+
   // Pause/mute all Home videos, then refresh if needed and resume safely.
   pauseAllHomeVideos();
   if (typeof pendingHomeFeedRefresh !== 'undefined' && pendingHomeFeedRefresh) {
@@ -20106,6 +21074,10 @@ function closeHomeTheatre() {
   if (homeVid && document.contains && document.contains(homeVid)) {
     try { homeVid.currentTime = 0; } catch (_) {}
     delete homeVid.dataset.homeManualPaused;
+  }
+  if (returnChatId && typeof openChat === 'function') {
+    openChat(returnChatId);
+    return;
   }
   scheduleHomePlaybackSync();
 }
