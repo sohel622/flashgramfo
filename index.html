@@ -2179,10 +2179,25 @@
       display: block;
     }
     .chat-thread-body { flex: 1; min-width: 0; }
-    .chat-thread-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
-    .chat-thread-name { font-size: 14.5px; font-weight: 700; color: #fff; }
-    .chat-thread-time { font-size: 11px; color: var(--fg3); font-weight: 500; }
+    .chat-thread-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
+    .chat-thread-name-wrap { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+    .chat-thread-name { font-size: 14.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-thread-time { font-size: 11px; color: var(--fg3); font-weight: 500; flex-shrink: 0; }
+    .chat-thread-handle-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 3px; min-width: 0; }
+    .chat-thread-handle { font-size: 12px; color: var(--fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-thread-item .creator-badge-slot { margin-top: 0; }
+    .chat-thread-item .creator-badge { margin-top: 0; padding: 2px 7px 2px 5px; font-size: 10.5px; border-radius: 6px; }
+    .chat-thread-item .creator-badge-icon,
+    .chat-thread-item .creator-badge-icon svg { width: 11px; height: 11px; }
     .chat-thread-msg { font-size: 13px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dm-section-label {
+      padding: 12px 16px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg3);
+    }
 
     /* Chat Conversation Sheet */
     #chat-modal {
@@ -2383,6 +2398,31 @@
       flex-shrink: 0;
     }
     .chat-sticker-btn:active { background: rgba(255,255,255,0.16); }
+    .chat-input:disabled { opacity: 0.55; cursor: not-allowed; }
+    .chat-send-btn:disabled, .chat-sticker-btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+    .chat-limit-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 16px;
+      background: var(--bg2);
+      border-top: 1px solid rgba(255,255,255,0.06);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg2);
+    }
+    .chat-limit-bar.limit-reached {
+      color: #ff6b81;
+      background: rgba(255,45,85,0.09);
+    }
+    .chat-char-count {
+      font-variant-numeric: tabular-nums;
+      color: var(--fg3);
+      flex-shrink: 0;
+    }
+    .chat-char-count.near-limit { color: #ff9f43; }
+    .chat-char-count.at-limit { color: #ff6b81; }
     .chat-bubble-av-hidden { visibility: hidden; }
     .chat-bubble.sticker-bubble {
       background: transparent;
@@ -5910,10 +5950,14 @@
       <div style="width:36px"></div>
     </div>
     <div class="chat-messages" id="chatMessages"></div>
+    <div id="chatLimitBar" class="chat-limit-bar">
+      <span id="chat-limit-text">10/10 messages left</span>
+      <span id="chat-char-count" class="chat-char-count">0/30</span>
+    </div>
     <div class="chat-input-row">
-      <button class="chat-sticker-btn" onclick="toggleStickerPicker(event)" aria-label="Stickers" title="Stickers"><span class="material-symbols-rounded">sticker</span></button>
-      <input type="text" id="chatInput" class="chat-input" placeholder="Send a message…" onkeydown="if(event.key==='Enter')sendChatMessage()">
-      <button class="chat-send-btn" onclick="sendChatMessage()" aria-label="Send message"><span class="material-symbols-rounded">send</span></button>
+      <button id="chatStickerBtn" class="chat-sticker-btn" onclick="toggleStickerPicker(event)" aria-label="Stickers" title="Stickers"><span class="material-symbols-rounded">sticker</span></button>
+      <input type="text" id="chatInput" class="chat-input" maxlength="30" placeholder="Send a message…" oninput="updateChatCharCounter()" onkeydown="if(event.key==='Enter')sendChatMessage()">
+      <button id="chatSendBtn" class="chat-send-btn" onclick="sendChatMessage()" aria-label="Send message"><span class="material-symbols-rounded">send</span></button>
     </div>
   </div>
 </div>
@@ -6517,17 +6561,10 @@ function chatCutoffIso(nowMs) {
   return new Date((typeof nowMs === 'number' ? nowMs : Date.now()) - CHAT_MESSAGE_TTL_MS).toISOString();
 }
 function isChatMessageExpired(m) {
-  if (!m) return false;
-  const t = m.created_at || m.time;
-  if (!t) return false;
-  const ts = new Date(t).getTime();
-  return !isNaN(ts) && ts < Date.now() - CHAT_MESSAGE_TTL_MS;
+  return false;
 }
 function pruneExpiredChatMessages(thread) {
-  if (!thread || !Array.isArray(thread.messages)) return false;
-  const before = thread.messages.length;
-  thread.messages = thread.messages.filter(m => !isChatMessageExpired(m));
-  return thread.messages.length !== before;
+  return false;
 }
 function pruneAllExpiredChatMessages() {
   let changed = false;
@@ -6834,29 +6871,32 @@ function parseLocalOrCondition(cond) {
 // loaders use — .select('*').or(...).gte(...).order(...).limit(...).
 function createLocalMessagesQueryApi() {
   return {
-    select(fields = '*') {
+    select(fields = '*', selectOpts) {
       const filters = [];
       let gteFilter = null;
       let orderCol = null, orderAsc = true, limitN = null;
+      const wantCount = !!(selectOpts && selectOpts.count === 'exact');
+      const headOnly = !!(selectOpts && selectOpts.head === true);
       const api = {
         or(cond) { filters.push(parseLocalOrCondition(cond)); return api; },
         eq(col, val) { filters.push(row => String(row[col] === undefined || row[col] === null ? '' : row[col]) === String(val)); return api; },
         gte(col, val) { gteFilter = row => String(row[col] || '') >= String(val); return api; },
         order(col, opts) { orderCol = col; orderAsc = !(opts && opts.ascending === false); return api; },
         limit(n) { limitN = n; return api; },
-        async maybeSingle() { const res = await run(); return { data: res.data[0] || null, error: null }; },
+        async maybeSingle() { const res = await run(); return { data: (res.data && res.data[0]) || null, error: null }; },
         then(resolve, reject) { run().then(resolve, reject); }
       };
       async function run() {
         let rows = loadLocalMessageRows();
-        if (filters.length) rows = rows.filter(r => filters.some(f => f(r)));
+        if (filters.length) rows = rows.filter(r => filters.every(f => f(r)));
         if (gteFilter) rows = rows.filter(gteFilter);
+        const totalCount = rows.length;
         if (orderCol) rows = rows.slice().sort((a, b) => {
           const d = new Date(a[orderCol] || 0) - new Date(b[orderCol] || 0);
           return orderAsc ? d : -d;
         });
         if (limitN !== null && limitN !== undefined) rows = rows.slice(0, limitN);
-        return { data: rows, error: null };
+        return { data: headOnly ? null : rows, count: wantCount ? totalCount : undefined, error: null };
       }
       return api;
     },
@@ -7237,6 +7277,7 @@ function bootstrapAuthenticatedSession(user, force) {
       subscribeToBanRealtime(uid);
       subscribeToPostsRealtime();
       subscribeToProfilesRealtime();
+      loadFollowedFriendsForMessages(true);
       loadUserChatThreadsFromSupabase();
       await retryPendingPostUploads();
       renderHomeStories();
@@ -7288,6 +7329,10 @@ function attachAuthStateListener() {
         chatThreads = [];
         activeChatThreadId = null;
         activeChatRecipient = null;
+        if (typeof followedFriendsList !== 'undefined') followedFriendsList = [];
+        if (typeof followedFriendsLoadedFor !== 'undefined') followedFriendsLoadedFor = '';
+        if (typeof chatSentCountCache !== 'undefined') chatSentCountCache.clear();
+        if (typeof stopActiveChatFastPoll === 'function') stopActiveChatFastPoll();
         chatThreadsKey = CHAT_THREADS_LEGACY_KEY;
         closeChat();
         renderChatThreads();
@@ -12361,6 +12406,15 @@ function creatorBadgeHTML(creatorType) {
     + '</span>';
 }
 
+function creatorBadgeSlotHTML(userId, creatorType, handle) {
+  const uid = userId ? String(userId) : '';
+  const h = handle ? String(handle).replace(/^@/, '') : '';
+  const resolved = normalizeCreatorType(creatorType) || (uid || h ? getCreatorTypeForUser(uid, h) : null);
+  return '<span class="creator-badge-slot" data-uid="' + escapeHtml(uid) + '" data-handle="' + escapeHtml(h) + '">'
+    + (resolved ? creatorBadgeHTML(resolved) : '')
+    + '</span>';
+}
+
 function syncCreatorBadgeSlot(slotEl) {
   if (!slotEl) return;
   const uid = slotEl.getAttribute('data-uid');
@@ -15542,6 +15596,9 @@ async function loadFollowedUserIds() {
     (data || []).forEach(r => { if (r && r.following_id) followedUserIds.add(String(r.following_id).toLowerCase()); });
     syncFollowButtons();
     scheduleStoryBarRefresh(); // story bar follows the same follow list
+    if (typeof loadFollowedFriendsForMessages === 'function' && currentInboxTab === 'messages') {
+      loadFollowedFriendsForMessages(true);
+    }
   } catch (e) { console.warn('loadFollowedUserIds note:', e && e.message); }
 }
 async function followUser(event, uid) {
@@ -15568,6 +15625,7 @@ async function followUser(event, uid) {
     }
     loadProfileStats(); // my Following count just changed
     scheduleStoryBarRefresh(); // their stories join my story bar
+    if (typeof loadFollowedFriendsForMessages === 'function') loadFollowedFriendsForMessages(true);
   } catch (err) {
     // Supabase could not save it (e.g. the followers grants/RLS in
     // supabase-setup.sql have not been run yet): undo, so the button
@@ -16196,6 +16254,7 @@ async function performOtherProfileFollowToggle() {
       if (error) throw new Error(error.message);
       loadProfileStats();
       scheduleStoryBarRefresh(); // their stories leave my story bar
+      if (typeof loadFollowedFriendsForMessages === 'function') loadFollowedFriendsForMessages(true);
     } catch (err) {
       followedUserIds.add(key);
       profileStats.following = (profileStats.following ?? 0) + 1;
@@ -16417,7 +16476,10 @@ function switchInboxSubtab(tab) {
   document.getElementById('inbox-sub-messages').classList.toggle('active', tab === 'messages');
   document.getElementById('inbox-activity-view').style.display = tab === 'activity' ? 'block' : 'none';
   document.getElementById('inbox-messages-view').style.display = tab === 'messages' ? 'block' : 'none';
-  if (tab === 'messages') renderChatThreads();
+  if (tab === 'messages') {
+    if (typeof loadMessagesScreenData === 'function') loadMessagesScreenData();
+    else renderChatThreads();
+  }
 }
 
 function filterInboxNotifs(el, filter) {
@@ -16583,6 +16645,16 @@ function renderStickerPicker() {
     </button>
   `).join('');
 }
+const CHAT_MAX_SENT_PER_FRIEND = 10;
+const CHAT_MAX_TEXT_LENGTH = 30;
+let followedFriendsList = [];
+let followedFriendsLoadedFor = '';
+let followedFriendsLoading = false;
+let followedFriendsLoadPromise = null;
+const chatSentCountCache = new Map();
+const unsupportedMessageColumns = new Set();
+const chatThreadFetchInFlight = new Set();
+
 function toggleStickerPicker(e) {
   if (e) e.stopPropagation();
   const modal = document.getElementById('sticker-picker-modal');
@@ -16590,6 +16662,11 @@ function toggleStickerPicker(e) {
   if (modal.classList.contains('open')) {
     modal.classList.remove('open');
   } else {
+    const partnerId = resolveChatPartnerId(chatThreads.find(t => t.id === activeChatThreadId));
+    if (partnerId && getChatRemainingForPartner(partnerId) <= 0) {
+      showToast('10/10 message limit reached for this friend');
+      return;
+    }
     renderStickerPicker();
     modal.classList.add('open');
   }
@@ -16610,54 +16687,374 @@ async function sendSticker(stickerId) {
   });
 }
 
+function getChatSentCountForPartner(partnerId) {
+  const key = chatPartnerKey(partnerId);
+  if (!key) return 0;
+  const cached = chatSentCountCache.get(key);
+  if (cached && cached.synced) return cached.count;
+  const myId = (currentAuthUser && currentAuthUser.id) || (profile && profile.id) || '';
+  const thread = findChatThreadByPartner(partnerId);
+  const localCount = thread && Array.isArray(thread.messages)
+    ? thread.messages.filter(m => myId ? String(m.sender_id || '').toLowerCase() === String(myId).toLowerCase() : m.sender === 'me').length
+    : 0;
+  return cached ? Math.max(cached.count, localCount) : localCount;
+}
+
+function getChatRemainingForPartner(partnerId) {
+  return Math.max(0, CHAT_MAX_SENT_PER_FRIEND - getChatSentCountForPartner(partnerId));
+}
+
+async function loadSentMessageCountForPartner(partnerId) {
+  const myId = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id) : '';
+  const pid = String(partnerId || '').trim();
+  const key = chatPartnerKey(pid);
+  if (!myId || !pid || !key || !supabaseClient) return getChatSentCountForPartner(pid);
+  try {
+    const { count, error } = await supabaseClient
+      .from('messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('sender_id', myId)
+      .eq('receiver_id', pid);
+    if (!error && typeof count === 'number') {
+      chatSentCountCache.set(key, { count: count, synced: true });
+      updateChatLimitUI();
+      return count;
+    }
+  } catch (err) {
+    console.warn('loadSentMessageCountForPartner note:', err && err.message);
+  }
+  return getChatSentCountForPartner(pid);
+}
+
+async function ensureChatSentCountForPartner(partnerId) {
+  const key = chatPartnerKey(partnerId);
+  if (!key) return 0;
+  const cached = chatSentCountCache.get(key);
+  if (cached && cached.synced) return cached.count;
+  return await loadSentMessageCountForPartner(partnerId);
+}
+
+function updateChatCharCounter() {
+  const inp = document.getElementById('chatInput');
+  const counter = document.getElementById('chat-char-count');
+  if (!inp || !counter) return;
+  const len = Array.from(inp.value || '').length;
+  counter.textContent = Math.min(len, CHAT_MAX_TEXT_LENGTH) + '/' + CHAT_MAX_TEXT_LENGTH;
+  counter.classList.toggle('near-limit', len >= 24 && len < CHAT_MAX_TEXT_LENGTH);
+  counter.classList.toggle('at-limit', len >= CHAT_MAX_TEXT_LENGTH);
+}
+
+function updateChatLimitUI() {
+  const bar = document.getElementById('chatLimitBar');
+  const txt = document.getElementById('chat-limit-text');
+  const inp = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatSendBtn');
+  const stickerBtn = document.getElementById('chatStickerBtn');
+  const thread = chatThreads.find(t => t.id === activeChatThreadId);
+  const partnerId = resolveChatPartnerId(thread);
+  const sent = partnerId ? getChatSentCountForPartner(partnerId) : 0;
+  const remaining = Math.max(0, CHAT_MAX_SENT_PER_FRIEND - sent);
+  const limitReached = remaining <= 0;
+
+  if (bar) bar.classList.toggle('limit-reached', limitReached);
+  if (txt) {
+    txt.textContent = limitReached
+      ? '0/' + CHAT_MAX_SENT_PER_FRIEND + ' messages left — 10-message limit reached for this friend'
+      : remaining + '/' + CHAT_MAX_SENT_PER_FRIEND + ' messages left';
+  }
+  if (inp) {
+    inp.disabled = limitReached;
+    inp.placeholder = limitReached ? '10/10 message limit reached' : 'Send a message…';
+  }
+  if (sendBtn) sendBtn.disabled = limitReached;
+  if (stickerBtn) stickerBtn.disabled = limitReached;
+  updateChatCharCounter();
+}
+
+async function loadFollowedFriendsForMessages(force) {
+  const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id) : '';
+  if (!me || !supabaseClient) {
+    followedFriendsList = [];
+    followedFriendsLoadedFor = '';
+    followedFriendsLoading = false;
+    renderChatThreads();
+    return followedFriendsList;
+  }
+  if (!force && followedFriendsLoadPromise) return followedFriendsLoadPromise;
+
+  followedFriendsLoading = true;
+  if (!followedFriendsList.length) renderChatThreads();
+
+  const run = (async () => {
+    try {
+      let followingRows = [];
+      if (!supabaseClient.isLocalAdapter) {
+        const { data, error } = await supabaseClient
+          .from('followers')
+          .select('following_id,created_at')
+          .eq('follower_id', me)
+          .order('created_at', { ascending: false });
+        if (error) throw new Error(error.message);
+        followingRows = Array.isArray(data) ? data : [];
+      } else {
+        followingRows = [...followedUserIds].map(id => ({ following_id: id, created_at: null }));
+      }
+
+      const orderedIds = [];
+      const seen = new Set();
+      followingRows.forEach(r => {
+        const fid = r && r.following_id ? String(r.following_id) : '';
+        const low = fid.toLowerCase();
+        if (!fid || low === me.toLowerCase() || seen.has(low)) return;
+        seen.add(low);
+        orderedIds.push(fid);
+        followedUserIds.add(low);
+      });
+
+      if (!orderedIds.length) {
+        followedFriendsList = [];
+        followedFriendsLoadedFor = me;
+        return followedFriendsList;
+      }
+
+      const profileMap = new Map();
+      if (!supabaseClient.isLocalAdapter) {
+        const { data: profs, error: profErr } = await supabaseClient
+          .from('profiles')
+          .select('user_id,id,username,display_name,full_name,avatar_url,is_verified,creator_type,profile_color')
+          .in('user_id', orderedIds);
+        if (profErr) throw new Error(profErr.message);
+        (Array.isArray(profs) ? profs : []).forEach(p => {
+          if (!p || !p.user_id) return;
+          const uid = String(p.user_id);
+          const low = uid.toLowerCase();
+          const ct = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(p.creator_type) : null;
+          const cleanUsername = String(p.username || '').replace(/^@/, '');
+          const dispName = String(p.display_name || p.full_name || cleanUsername || authorFallbackHandle(uid)).trim();
+          const profObj = {
+            user_id: uid,
+            id: p.id || uid,
+            username: cleanUsername || authorFallbackHandle(uid),
+            display_name: dispName,
+            full_name: p.full_name || dispName,
+            avatar_url: p.avatar_url || '',
+            is_verified: p.is_verified === true,
+            creator_type: ct,
+            profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(p.profile_color) : '#000000'
+          };
+          profileMap.set(low, profObj);
+          authorProfiles.set(low, profObj);
+          cacheVerified(uid, profObj.is_verified);
+          if (typeof cacheCreatorType === 'function') cacheCreatorType(uid, ct);
+        });
+      }
+
+      followedFriendsList = orderedIds.map(fid => {
+        const low = fid.toLowerCase();
+        const p = profileMap.get(low) || authorProfileFor(fid) || (creators || []).find(c => String(c.user_id || c.id || '').toLowerCase() === low) || {};
+        const username = String(p.username || p.handle || authorFallbackHandle(fid)).replace(/^@/, '');
+        const name = String(p.display_name || p.full_name || p.name || username || 'Friend').trim();
+        return {
+          user_id: fid,
+          id: p.id || fid,
+          username: username,
+          handle: username,
+          name: name,
+          avatar_url: p.avatar_url || avatarUrlForUserId(fid, username) || '',
+          is_verified: p.is_verified === true || isUserVerified(fid),
+          creator_type: Object.prototype.hasOwnProperty.call(p, 'creator_type') ? normalizeCreatorType(p.creator_type) : getCreatorTypeForUser(fid, username)
+        };
+      });
+      followedFriendsLoadedFor = me;
+    } catch (err) {
+      console.warn('loadFollowedFriendsForMessages error:', err && err.message ? err.message : err);
+    } finally {
+      followedFriendsLoading = false;
+      if (followedFriendsLoadPromise === run) followedFriendsLoadPromise = null;
+      renderChatThreads();
+    }
+    return followedFriendsList;
+  })();
+
+  followedFriendsLoadPromise = run;
+  return run;
+}
+
+function loadMessagesScreenData() {
+  renderChatThreads();
+  loadFollowedFriendsForMessages(true);
+  loadUserChatThreadsFromSupabase();
+}
+
 function renderChatThreads() {
   const container = document.getElementById('inbox-chats-list');
   if (!container) return;
   container.innerHTML = '';
 
-  // One row per partner, only this account's conversations.
-  dedupeChatThreads();
-  const visibleThreads = chatThreads.filter(chatThreadBelongsToCurrentUser);
-  if (!visibleThreads.length) {
+  if (!currentAuthUser || !currentAuthUser.id) {
     container.innerHTML = `
       <div class="profile-empty" style="padding:40px 20px;">
         <span class="material-symbols-rounded">chat_bubble</span>
-        <div class="profile-empty-title">No direct messages yet</div>
-        <div class="profile-empty-sub">Discover creators and tap "Message" to start a real-time conversation</div>
+        <div class="profile-empty-title">Sign in to message friends</div>
+        <div class="profile-empty-sub">Log in to see people you follow and chat in real time</div>
+        <button type="button" class="upload-btn" style="margin-top:14px;max-width:200px;" onclick="openAuthModal()">Sign In</button>
       </div>
     `;
     return;
   }
 
+  dedupeChatThreads();
+  const visibleThreads = chatThreads.filter(chatThreadBelongsToCurrentUser);
+  const threadByPartnerKey = new Map();
   visibleThreads.forEach(t => {
-    pruneExpiredChatMessages(t);
-    const lastMsg = t.messages[t.messages.length - 1] || { text: 'No messages yet', content: 'No messages yet', time: '' };
-    const lastText = isStickerMessage(lastMsg) ? '\u{1F3A8} ' + stickerLabelForMessage(lastMsg) : (lastMsg.content || lastMsg.text || 'No messages yet');
-    const displayTime = formatRelativeTime(lastMsg.created_at || lastMsg.time);
-    const row = document.createElement('div');
-    row.className = 'chat-thread-item';
-    row.onclick = () => openChat(t.id);
-    row.innerHTML = `
-      <div class="chat-thread-av-wrap">
-        ${avatarHTML(t.user_id || t.creatorId, t.user, t.avatar_url, 48)}
-      </div>
-      <div class="chat-thread-body">
-        <div class="chat-thread-top">
-          <span class="chat-thread-name">${escapeHtml(t.user)}</span>${verifiedBadgeSlotHTML(t.user_id || t.creatorId, isUserVerified(t.user_id || t.creatorId) || isHandleVerified(t.handle), t.handle)}
-          <span class="chat-thread-time">${escapeHtml(displayTime)}</span>
-        </div>
-        <div class="chat-thread-msg">${escapeHtml(lastText)}</div>
+    const pk = chatPartnerKey(t.user_id || t.creatorId || t.id);
+    if (pk) threadByPartnerKey.set(pk, t);
+  });
+
+  if (followedFriendsLoading && followedFriendsList.length === 0 && visibleThreads.length === 0) {
+    container.innerHTML = '<div style="padding:32px 16px;text-align:center;color:var(--fg3);font-size:13.5px;">Loading followed friends…</div>';
+    return;
+  }
+
+  const friendKeys = new Set();
+  const friendEntries = followedFriendsList.map((f, idx) => {
+    const fk = chatPartnerKey(f.user_id);
+    if (fk) friendKeys.add(fk);
+    const matchedThread = fk ? threadByPartnerKey.get(fk) : null;
+    if (matchedThread) pruneExpiredChatMessages(matchedThread);
+    const msgs = matchedThread && Array.isArray(matchedThread.messages) ? matchedThread.messages : [];
+    const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+    const lastTs = lastMsg && (lastMsg.created_at || lastMsg.time) ? new Date(lastMsg.created_at || lastMsg.time).getTime() : 0;
+    return { friend: f, thread: matchedThread, lastMsg: lastMsg, lastTs: isNaN(lastTs) ? 0 : lastTs, order: idx };
+  });
+
+  friendEntries.sort((a, b) => {
+    if (b.lastTs !== a.lastTs) return b.lastTs - a.lastTs;
+    return a.order - b.order;
+  });
+
+  const otherThreads = visibleThreads.filter(t => {
+    const pk = chatPartnerKey(t.user_id || t.creatorId || t.id);
+    return pk && !friendKeys.has(pk);
+  });
+
+  if (!friendEntries.length && !otherThreads.length) {
+    container.innerHTML = `
+      <div class="profile-empty" style="padding:40px 20px;">
+        <span class="material-symbols-rounded">chat_bubble</span>
+        <div class="profile-empty-title">No followed friends yet</div>
+        <div class="profile-empty-sub">Follow creators on Home or Discover to see them here and start chatting</div>
       </div>
     `;
-    container.appendChild(row);
-  });
-  // Resolve thread avatars cache-first (initials until they load).
+    return;
+  }
+
+  if (friendEntries.length) {
+    const header = document.createElement('div');
+    header.className = 'dm-section-label';
+    header.textContent = 'Following (' + friendEntries.length + ')';
+    container.appendChild(header);
+
+    friendEntries.forEach(({ friend: f, lastMsg }) => {
+      const cleanHandle = String(f.username || '').replace(/^@/, '');
+      const lastText = lastMsg
+        ? (isStickerMessage(lastMsg) ? '\u{1F3A8} ' + stickerLabelForMessage(lastMsg) : (lastMsg.content || lastMsg.text || ''))
+        : 'Tap to send a message';
+      const displayTime = lastMsg ? formatRelativeTime(lastMsg.created_at || lastMsg.time) : '';
+      const row = document.createElement('div');
+      row.className = 'chat-thread-item';
+      row.onclick = () => openChatWithRecipient(f.name, cleanHandle, f.user_id);
+      row.innerHTML = `
+        <div class="chat-thread-av-wrap">
+          ${avatarHTML(f.user_id, f.name, f.avatar_url, 48)}
+        </div>
+        <div class="chat-thread-body">
+          <div class="chat-thread-top">
+            <div class="chat-thread-name-wrap">
+              <span class="chat-thread-name">${escapeHtml(f.name || cleanHandle || 'Friend')}</span>${verifiedBadgeSlotHTML(f.user_id, f.is_verified || isUserVerified(f.user_id) || isHandleVerified(cleanHandle), cleanHandle)}
+            </div>
+            ${displayTime ? `<span class="chat-thread-time">${escapeHtml(displayTime)}</span>` : ''}
+          </div>
+          <div class="chat-thread-handle-row">
+            <span class="chat-thread-handle">@${escapeHtml(cleanHandle || authorFallbackHandle(f.user_id))}</span>${typeof creatorBadgeSlotHTML === 'function' ? creatorBadgeSlotHTML(f.user_id, f.creator_type, cleanHandle) : ''}
+          </div>
+          <div class="chat-thread-msg">${escapeHtml(lastText)}</div>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  if (otherThreads.length) {
+    const otherHeader = document.createElement('div');
+    otherHeader.className = 'dm-section-label';
+    otherHeader.textContent = 'Other Messages';
+    container.appendChild(otherHeader);
+
+    otherThreads.forEach(t => {
+      pruneExpiredChatMessages(t);
+      const pid = t.user_id || t.creatorId || '';
+      const cleanHandle = String(t.handle || '').replace(/^@/, '');
+      const lastMsg = t.messages[t.messages.length - 1] || { text: 'No messages yet', content: 'No messages yet', time: '' };
+      const lastText = isStickerMessage(lastMsg) ? '\u{1F3A8} ' + stickerLabelForMessage(lastMsg) : (lastMsg.content || lastMsg.text || 'No messages yet');
+      const displayTime = lastMsg.created_at || lastMsg.time ? formatRelativeTime(lastMsg.created_at || lastMsg.time) : '';
+      const row = document.createElement('div');
+      row.className = 'chat-thread-item';
+      row.onclick = () => openChat(t.id);
+      row.innerHTML = `
+        <div class="chat-thread-av-wrap">
+          ${avatarHTML(pid, t.user, t.avatar_url, 48)}
+        </div>
+        <div class="chat-thread-body">
+          <div class="chat-thread-top">
+            <div class="chat-thread-name-wrap">
+              <span class="chat-thread-name">${escapeHtml(t.user)}</span>${verifiedBadgeSlotHTML(pid, isUserVerified(pid) || isHandleVerified(cleanHandle), cleanHandle)}
+            </div>
+            <span class="chat-thread-time">${escapeHtml(displayTime)}</span>
+          </div>
+          <div class="chat-thread-handle-row">
+            <span class="chat-thread-handle">@${escapeHtml(cleanHandle || authorFallbackHandle(pid))}</span>${typeof creatorBadgeSlotHTML === 'function' ? creatorBadgeSlotHTML(pid, null, cleanHandle) : ''}
+          </div>
+          <div class="chat-thread-msg">${escapeHtml(lastText)}</div>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+  }
+
   hydrateAvatars(container);
+  refreshAllVerifiedBadgeSlots();
+  if (typeof refreshAllCreatorBadgeSlots === 'function') refreshAllCreatorBadgeSlots();
 }
 
 let activeChatThreadId = null;
 let activeChatRecipient = null;
 let chatRealtimeChannel = null;
+let activeChatFastPollTimer = null;
+
+function startActiveChatFastPoll() {
+  stopActiveChatFastPoll();
+  activeChatFastPollTimer = setInterval(() => {
+    if (!activeChatThreadId || !supabaseClient) {
+      stopActiveChatFastPoll();
+      return;
+    }
+    const modal = document.getElementById('chat-modal');
+    if (modal && !modal.classList.contains('open')) {
+      stopActiveChatFastPoll();
+      return;
+    }
+    const thread = chatThreads.find(t => t.id === activeChatThreadId);
+    if (thread) loadSupabaseMessagesForThread(thread);
+  }, 3000);
+}
+
+function stopActiveChatFastPoll() {
+  if (activeChatFastPollTimer) {
+    clearInterval(activeChatFastPollTimer);
+    activeChatFastPollTimer = null;
+  }
+}
 
 function openChatWithRecipient(displayName, handle, uid) {
   if (typeof isCurrentUserBanned === 'function' && isCurrentUserBanned()) {
@@ -16667,7 +17064,11 @@ function openChatWithRecipient(displayName, handle, uid) {
   const targetUid = String(uid || '').trim();
   const cleanHandle = String(handle || '').replace(/^@/, '').trim();
   const ap = targetUid ? authorProfileFor(targetUid) : null;
-  let creator = (creators || []).find(c =>
+  const followedMatch = (followedFriendsList || []).find(f =>
+    (targetUid && String(f.user_id || '').toLowerCase() === targetUid.toLowerCase()) ||
+    (cleanHandle && String(f.username || '').toLowerCase() === cleanHandle.toLowerCase())
+  );
+  let creator = followedMatch || (creators || []).find(c =>
     (targetUid && (String(c.user_id || '') === targetUid || String(c.id || '') === targetUid)) ||
     (cleanHandle && String(c.handle || '').replace(/^@/, '').toLowerCase() === cleanHandle.toLowerCase())
   );
@@ -16682,8 +17083,10 @@ function openChatWithRecipient(displayName, handle, uid) {
       handle: resolvedHandle,
       avatar_url: (ap && ap.avatar_url) || avatarUrlForUserId(resolvedId, resolvedHandle) || ''
     };
-  } else if (displayName && String(displayName).trim()) {
-    creator = Object.assign({}, creator, { name: String(displayName).trim() });
+  } else {
+    creator = Object.assign({}, creator);
+    if (displayName && String(displayName).trim()) creator.name = String(displayName).trim();
+    if (!creator.handle && (creator.username || cleanHandle)) creator.handle = creator.username || cleanHandle;
   }
   openDirectMessageWithCreator(creator.user_id || creator.id || creator.handle, creator);
 }
@@ -16696,19 +17099,20 @@ function openDirectMessageWithCreator(creatorId, fallbackCreator) {
   }
   const cleanId = String(creatorId || '').trim();
   const cleanH = cleanId.replace(/^@/, '').toLowerCase();
-  const creator = (creators || []).find(c =>
+  const creator = fallbackCreator || (followedFriendsList || []).find(f =>
+    String(f.user_id || '').toLowerCase() === cleanId.toLowerCase() ||
+    String(f.username || '').toLowerCase() === cleanH
+  ) || (creators || []).find(c =>
     String(c.id || '') === cleanId ||
     String(c.user_id || '') === cleanId ||
     String(c.handle || '').replace(/^@/, '').toLowerCase() === cleanH
-  ) || fallbackCreator;
+  );
   if (!creator) return;
 
   const targetUserId = creator.user_id || creator.id;
+  const creatorHandle = (creator.handle || creator.username || '').replace(/^@/, '');
 
-  // Find or create chat thread for this creator — one thread per partner,
-  // matched by id OR handle, so a numeric profile id and an auth UUID
-  // for the same person never become two rows.
-  let thread = findChatThreadByPartner(targetUserId, creator.handle, creator.profile_id);
+  let thread = findChatThreadByPartner(targetUserId, creatorHandle, creator.profile_id);
   if (!thread) {
     thread = {
       id: 'thread_' + targetUserId,
@@ -16716,16 +17120,15 @@ function openDirectMessageWithCreator(creatorId, fallbackCreator) {
       user_id: targetUserId,
       owner_id: getChatOwnerId(),
       user: creator.name,
-      handle: creator.handle,
+      handle: creatorHandle,
       avatar_url: creator.avatar_url,
       messages: []
     };
     chatThreads.unshift(thread);
   } else {
-    // Keep thread avatar and name updated with creator profile
     if (creator.avatar_url) thread.avatar_url = creator.avatar_url;
     if (creator.name) thread.user = creator.name;
-    if (creator.handle) thread.handle = creator.handle;
+    if (creatorHandle) thread.handle = creatorHandle;
     if (targetUserId) {
       thread.creatorId = targetUserId;
       thread.user_id = targetUserId;
@@ -16737,15 +17140,14 @@ function openDirectMessageWithCreator(creatorId, fallbackCreator) {
   activeChatRecipient = creator;
   activeChatThreadId = thread.id;
 
-  // Populate Chat Header with creator avatar and handle
   document.getElementById('chat-user-name').textContent = creator.name;
   const chatNameBadge = document.getElementById('chat-name-badge');
   if (chatNameBadge) {
     chatNameBadge.setAttribute('data-uid', creator.user_id || creator.id || '');
-    chatNameBadge.setAttribute('data-handle', creator.handle || '');
+    chatNameBadge.setAttribute('data-handle', creatorHandle);
     syncVerifiedBadgeSlot(chatNameBadge);
   }
-  document.getElementById('chat-user-handle').textContent = '@' + (creator.handle || '').replace(/^@/, '');
+  document.getElementById('chat-user-handle').textContent = '@' + creatorHandle;
   setAvatarInto(
     document.getElementById('chat-user-avatar'),
     document.getElementById('chat-header-initial'),
@@ -16754,19 +17156,20 @@ function openDirectMessageWithCreator(creatorId, fallbackCreator) {
     creator.avatar_url
   );
 
-  // Load message history from Supabase if connected
-  loadSupabaseMessagesForThread(thread);
-
-  // Subscribe to real-time channel if not already active
-  subscribeToRealtimeChat();
-
   renderChatMessages(thread);
+  updateChatLimitUI();
   document.getElementById('chat-modal').classList.add('open');
+
+  loadSentMessageCountForPartner(targetUserId);
+  loadSupabaseMessagesForThread(thread);
+  subscribeToRealtimeChat();
+  startActiveChatFastPoll();
+
   pauseAllFeedVideos();
   if (typeof pauseAllHomeVideos === 'function') pauseAllHomeVideos();
   setTimeout(() => {
     const input = document.getElementById('chatInput');
-    if (input) input.focus();
+    if (input && !input.disabled) input.focus();
   }, 250);
 }
 
@@ -16776,15 +17179,14 @@ function openChat(threadId) {
   activeChatThreadId = threadId;
 
   const targetId = thread.creatorId || thread.user_id || thread.id.replace(/^thread_/, '');
-
-  // Find recipient creator or fallback object
-  const creator = creators.find(c => c.id === targetId || c.user_id === targetId || c.handle === thread.handle) || {
-    id: targetId,
-    user_id: targetId,
-    name: thread.user,
-    handle: thread.handle,
-    avatar_url: thread.avatar_url
-  };
+  const creator = (followedFriendsList || []).find(f => String(f.user_id || '').toLowerCase() === String(targetId).toLowerCase())
+    || creators.find(c => c.id === targetId || c.user_id === targetId || c.handle === thread.handle) || {
+      id: targetId,
+      user_id: targetId,
+      name: thread.user,
+      handle: thread.handle,
+      avatar_url: thread.avatar_url
+    };
   activeChatRecipient = creator;
 
   document.getElementById('chat-user-name').textContent = thread.user;
@@ -16795,7 +17197,6 @@ function openChat(threadId) {
     syncVerifiedBadgeSlot(chatNameBadge2);
   }
   document.getElementById('chat-user-handle').textContent = '@' + (thread.handle || '').replace(/^@/, '');
-  // Chat header avatar (cache-first; a dead URL shows initials).
   setAvatarInto(
     document.getElementById('chat-user-avatar'),
     document.getElementById('chat-header-initial'),
@@ -16803,29 +17204,30 @@ function openChat(threadId) {
     thread.user, thread.avatar_url || creator.avatar_url
   );
 
-  // Load message history from Supabase if available
-  loadSupabaseMessagesForThread(thread);
-
-  // Subscribe to real-time channel
-  subscribeToRealtimeChat();
-
   renderChatMessages(thread);
+  updateChatLimitUI();
   document.getElementById('chat-modal').classList.add('open');
+
+  loadSentMessageCountForPartner(targetId);
+  loadSupabaseMessagesForThread(thread);
+  subscribeToRealtimeChat();
+  startActiveChatFastPoll();
+
   pauseAllFeedVideos();
   if (typeof pauseAllHomeVideos === 'function') pauseAllHomeVideos();
 }
 
 function closeChat() {
+  stopActiveChatFastPoll();
   closeStickerPicker();
   document.getElementById('chat-modal').classList.remove('open');
+  activeChatThreadId = null;
+  activeChatRecipient = null;
   resumeActiveFeedVideo();
   resumeActiveHomeTheatreVideo();
   if (typeof scheduleHomePlaybackSync === 'function') scheduleHomePlaybackSync();
 }
 
-// Render messages: the avatar on a bubble is the sender's avatar stored
-// ON THAT MESSAGE, and it is shown once per run of messages from the
-// same sender — never duplicated on every bubble, never the wrong side's.
 function renderChatMessages(thread) {
   const container = document.getElementById('chatMessages');
   if (!container) return;
@@ -16836,35 +17238,24 @@ function renderChatMessages(thread) {
   const myName = profile.name || (currentAuthUser ? 'Creator' : 'You');
   const googleMeta = currentAuthUser ? extractGoogleUserMetadata(currentAuthUser) : null;
   const myAvatar = profile.avatar_url || (googleMeta && googleMeta.avatarUrl) || '';
-  const myInitial = (myName || 'Y')[0].toUpperCase();
 
   const recipientName = thread.user || (activeChatRecipient && activeChatRecipient.name) || 'Creator';
   const recipientAvatar = thread.avatar_url || (activeChatRecipient && activeChatRecipient.avatar_url) || '';
-  const recipInitial = (recipientName || 'U')[0].toUpperCase();
 
   if (!thread.messages || thread.messages.length === 0) {
     const emptyRow = document.createElement('div');
     emptyRow.style.cssText = 'text-align:center;color:var(--fg3);padding:30px 10px;font-size:13px;';
     emptyRow.innerHTML = `
       <div style="font-weight:700;margin-bottom:4px;color:#fff;">Say hello to ${escapeHtml(recipientName)}! 👋</div>
-      <div>Send a message below to start your real-time conversation</div>
+      <div>Send up to 10 messages or stickers (max 30 characters per text)</div>
     `;
     container.appendChild(emptyRow);
   }
 
   thread.messages.forEach((m, idx) => {
-    // Fix #1: who sent this is decided ONLY by sender_id (falling back to
-    // the local 'me'/'them' flag for old offline messages). The old code
-    // also treated any sender_id of 'my_user' as me, so legacy messages
-    // could land on the wrong side with the wrong avatar.
-    const isMe = m.sender_id ? String(m.sender_id) === String(myId) : m.sender === 'me';
-    // Fix #1: the avatar shown is the one stored ON THIS MESSAGE
-    // (sender_avatar saved at send time). The old code used one avatar for
-    // every message on a side, so a changed avatar rewrote history and a
-    // stale thread avatar could show on the wrong side.
+    const isMe = m.sender_id ? String(m.sender_id).toLowerCase() === String(myId).toLowerCase() : m.sender === 'me';
     const senderName = m.sender_name || (isMe ? myName : recipientName);
     const senderAvatar = m.sender_avatar || (isMe ? myAvatar : recipientAvatar);
-    const senderInitial = (senderName || 'U')[0].toUpperCase();
     const msgTime = formatChatTime(m.created_at || m.time);
     const sticker = isStickerMessage(m);
     const stickerUrl = stickerUrlForMessage(m);
@@ -16873,10 +17264,8 @@ function renderChatMessages(thread) {
     const row = document.createElement('div');
     row.className = 'chat-msg-row ' + (isMe ? 'me' : 'them');
 
-    // Fix #1: show the avatar once per run of messages from the same
-    // sender (on the last bubble of the run), not on every bubble.
     const next = thread.messages[idx + 1];
-    const nextIsMe = next ? (next.sender_id ? String(next.sender_id) === String(myId) : next.sender === 'me') : null;
+    const nextIsMe = next ? (next.sender_id ? String(next.sender_id).toLowerCase() === String(myId).toLowerCase() : next.sender === 'me') : null;
     const showAvatar = idx === thread.messages.length - 1 || nextIsMe !== isMe;
     const avatarHtml = showAvatar
       ? '<div class="chat-bubble-av-wrap" title="' + escapeHtml(senderName) + '">' +
@@ -16902,34 +17291,23 @@ function renderChatMessages(thread) {
   });
 
   container.scrollTop = container.scrollHeight;
-  // Resolve message-sender avatars cache-first (initials until loaded).
   hydrateAvatars(container);
 }
 
-
-// Send chat message with Supabase persistence and Realtime delivery
-// A real user id is an auth UUID, or a local-adapter id (usr_... /
-// google_usr_...). Anything else (numeric profile id, handle) is NOT an
-// address a message can be delivered to: the other person's history
-// query and RLS both key on their auth UUID.
 function isChatUserId(value) {
   if (typeof value !== 'string') return false;
   const v = value.trim();
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ||
     v.indexOf('usr_') === 0 || v.indexOf('google_usr_') === 0;
 }
-// Resolve the recipient to their real user id before sending. The
-// creators list and old threads can carry a numeric profile id or a
-// handle, and a message addressed to one of those can never reach the
-// other person's account — it would be invisible to their inbox query,
-// to RLS, and to Realtime.
+
 async function resolveChatRecipientId(recipient, thread) {
   const candidates = [];
   if (recipient) candidates.push(recipient.user_id, recipient.id, recipient.profile_id);
   if (thread) candidates.push(thread.user_id, thread.creatorId);
   for (const c of candidates) if (isChatUserId(c)) return String(c);
   const lookupId = recipient && (recipient.profile_id || recipient.id);
-  const lookupHandle = (recipient && recipient.handle) || (thread && thread.handle);
+  const lookupHandle = (recipient && (recipient.handle || recipient.username)) || (thread && thread.handle);
   if (supabaseClient && (lookupId || lookupHandle)) {
     try {
       const numericId = lookupId && /^\d+$/.test(String(lookupId)) ? String(lookupId) : null;
@@ -16944,58 +17322,74 @@ async function resolveChatRecipientId(recipient, thread) {
       }
     } catch (_) {}
   }
-  // Never fall back to a numeric profile id or a bare thread id: a
-  // message addressed to one can never be seen by the other person
-  // (inbox query, RLS and Realtime all key on their auth UUID), while
-  // the sender would still see the optimistic copy. Return '' so the
-  // send is refused with an honest error instead.
   return '';
 }
 
 async function sendChatMessage() {
   if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return; }
   const inp = document.getElementById('chatInput');
+  if (!inp) return;
   const text = (inp.value || '').trim();
   if (!text) return;
-  inp.value = '';
-  await sendChatMessageWithContent({ content: text, message_type: 'text' });
+  if (Array.from(text).length > CHAT_MAX_TEXT_LENGTH) {
+    showToast('Messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
+    return;
+  }
+  const ok = await sendChatMessageWithContent({ content: text, message_type: 'text' });
+  if (ok) {
+    inp.value = '';
+    updateChatCharCounter();
+  }
 }
 
-// Shared send path for text and stickers. A sticker tap calls sendSticker()
-// -> this, so a sticker is sent instantly, exactly like a text message.
 async function sendChatMessageWithContent(opts) {
   const content = (opts && opts.content) || '';
-  if (!content) return;
+  if (!content) return false;
+  if (!currentAuthUser || !currentAuthUser.id) {
+    showToast('Please sign in to send messages');
+    if (typeof openAuthModal === 'function') openAuthModal();
+    return false;
+  }
 
   const thread = chatThreads.find(t => t.id === activeChatThreadId);
-  if (!thread) return;
+  if (!thread) return false;
 
-  const myId = (currentAuthUser && currentAuthUser.id) || profile.id || 'my_user';
-  const myName = profile.name || (currentAuthUser ? 'Creator' : 'You');
-  const googleMeta = currentAuthUser ? extractGoogleUserMetadata(currentAuthUser) : null;
+  const isSticker = (opts && opts.message_type === 'sticker') || Boolean(opts && opts.sticker_url);
+  if (!isSticker && Array.from(content).length > CHAT_MAX_TEXT_LENGTH) {
+    showToast('Text messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
+    return false;
+  }
+
+  const myId = String(currentAuthUser.id);
+  const myName = profile.name || 'Creator';
+  const googleMeta = extractGoogleUserMetadata(currentAuthUser);
   const myAvatar = profile.avatar_url || (googleMeta && googleMeta.avatarUrl) || '';
-  // Address the message to the recipient's real user id (auth UUID),
-  // never to a numeric profile id or handle — otherwise the other
-  // person can never receive it (inbox query, RLS and Realtime all key
-  // on their auth UUID). Heal the thread keys to the resolved id.
+
   const recipientId = await resolveChatRecipientId(activeChatRecipient, thread);
   if (!recipientId) {
-    // No real user id, no send: an optimistic copy would look sent
-    // while the other person could never receive it.
-    showToast('Could not reach this person — their account could not be found. Ask them to open the app once, then try again.', 6000);
-    return;
+    showToast('Could not reach this friend — their profile is missing a user ID.', 5000);
+    return false;
   }
   if (thread.user_id !== recipientId) thread.user_id = recipientId;
   if (thread.creatorId !== recipientId) thread.creatorId = recipientId;
   if (activeChatRecipient && !activeChatRecipient.user_id) activeChatRecipient.user_id = recipientId;
 
-  const isSticker = (opts && opts.message_type === 'sticker') || Boolean(opts && opts.sticker_url);
+  const currentSentCount = await ensureChatSentCountForPartner(recipientId);
+  if (currentSentCount >= CHAT_MAX_SENT_PER_FRIEND) {
+    updateChatLimitUI();
+    showToast('Limit reached: you can send up to 10 messages to this friend.', 5000);
+    return false;
+  }
+
+  const partnerKey = chatPartnerKey(recipientId);
+  chatSentCountCache.set(partnerKey, { count: currentSentCount + 1, synced: true });
+
   const nowIso = new Date().toISOString();
   const clientMsgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
 
   const newMsg = {
     id: clientMsgId,
-    sender_id: String(myId),
+    sender_id: myId,
     receiver_id: String(recipientId),
     sender: 'me',
     content: content,
@@ -17009,110 +17403,111 @@ async function sendChatMessageWithContent(opts) {
     time: 'Just now'
   };
 
-  // 1. Instantly display in conversation (Optimistic UI)
   thread.messages.push(newMsg);
   markChatMessageSeen(newMsg);
   renderChatMessages(thread);
   renderChatThreads();
+  updateChatLimitUI();
   saveChatThreadsToStorage();
 
-  // 2. Persist to Supabase, then swap the local id for the real DB id.
-  // Fix #2 (duplicates): the old code inserted with a fresh random UUID
-  // while the optimistic copy kept its own id, so the Realtime INSERT
-  // arrived as a second, different message. Now the DB row's id replaces
-  // the optimistic id, and the dedupe set knows both.
   if (supabaseClient) {
-    let dbId = null;
     try {
       const payload = {
-        sender_id: String(myId),
+        sender_id: myId,
         receiver_id: String(recipientId),
         content: content,
-        sender_name: myName,
-        sender_avatar: myAvatar,
+        message_type: isSticker ? 'sticker' : 'text',
         created_at: nowIso
       };
-      // Sticker columns only exist after the updated supabase-setup.sql
-      // has been run; insertChatMessageRow retries without them on a
-      // column error, so stickers still work before the SQL is run.
+      if (!unsupportedMessageColumns.has('sender_name') && myName) payload.sender_name = myName;
+      if (!unsupportedMessageColumns.has('sender_avatar') && myAvatar) payload.sender_avatar = myAvatar;
       if (isSticker) {
-        payload.message_type = 'sticker';
-        payload.sticker_url = (opts && opts.sticker_url) || content;
-        payload.sticker_id = (opts && opts.sticker_id) || null;
+        if (!unsupportedMessageColumns.has('sticker_url')) payload.sticker_url = (opts && opts.sticker_url) || content;
+        if (!unsupportedMessageColumns.has('sticker_id') && opts && opts.sticker_id) payload.sticker_id = opts.sticker_id;
       }
       const inserted = await insertChatMessageRow(payload);
-      if (inserted && inserted.id) dbId = inserted.id;
+      if (inserted && inserted.id) {
+        seenChatMessageIds.delete(String(clientMsgId));
+        newMsg.id = inserted.id;
+        if (inserted.created_at) newMsg.created_at = inserted.created_at;
+        markChatMessageSeen(newMsg);
+        saveChatThreadsToStorage();
+      }
+      loadSentMessageCountForPartner(recipientId);
+      return true;
     } catch (err) {
       console.warn('Supabase message save error:', err);
-      showToast('Could not send message — please check your connection and try again');
-    }
-    if (dbId) {
+      const idx = thread.messages.indexOf(newMsg);
+      if (idx >= 0) thread.messages.splice(idx, 1);
       seenChatMessageIds.delete(String(clientMsgId));
-      newMsg.id = dbId;
-      markChatMessageSeen(newMsg);
+      chatSentCountCache.set(partnerKey, { count: Math.max(0, currentSentCount), synced: false });
       saveChatThreadsToStorage();
-    }
-    // 3. No separate broadcast: the postgres_changes INSERT below is the
-    // single delivery path. The old code ALSO broadcast the same message,
-    // so a slow Realtime connection could render it twice.
-  }
-}
-
-// Insert a chat row, working with both the real Supabase client (which
-// supports .select().single()) and the local offline adapter (plain insert).
-async function insertChatMessageRow(payload) {
-  const query = supabaseClient.from('messages').insert(payload);
-  if (query && typeof query.select === 'function') {
-    const { data, error } = await query.select('id,created_at').single();
-    if (!error) return data;
-    const msg = String((error && error.message) || '');
-    const code = String((error && error.code) || '');
-    // The row WAS inserted but is not SELECT-visible to the sender
-    // (RLS: guest sender, or sender_id != auth uid) — PostgREST returns
-    // zero rows for .single(). Never retry: that would save the message
-    // twice. The optimistic copy stays, and the Realtime echo is dropped
-    // by the fingerprint dedupe.
-    if (code === 'PGRST116' || /no rows|multiple \(or no\) rows/i.test(msg)) return null;
-    if (/column|message_type|sticker/i.test(msg)) {
-      const fallback = {
-        sender_id: payload.sender_id,
-        receiver_id: payload.receiver_id,
-        content: payload.content,
-        sender_name: payload.sender_name,
-        sender_avatar: payload.sender_avatar,
-        created_at: payload.created_at
-      };
-      const retry = await supabaseClient.from('messages').insert(fallback).select('id,created_at').single();
-      if (retry.error) {
-        const rmsg = String((retry.error && retry.error.message) || '');
-        const rcode = String((retry.error && retry.error.code) || '');
-        if (rcode === 'PGRST116' || /no rows|multiple \(or no\) rows/i.test(rmsg)) return null;
-        throw retry.error;
+      renderChatMessages(thread);
+      renderChatThreads();
+      updateChatLimitUI();
+      if (!isSticker) {
+        const inp = document.getElementById('chatInput');
+        if (inp && !inp.value) {
+          inp.value = content;
+          updateChatCharCounter();
+        }
       }
-      return retry.data;
+      const errMsg = (err && (err.message || err.details || err.hint)) || 'Failed to send message';
+      showToast('Send failed: ' + errMsg, 5000);
+      return false;
     }
-    throw error;
   }
-  const { data, error } = await query;
-  if (error) throw error;
-  return Array.isArray(data) ? data[0] : data;
+  return true;
 }
 
+async function insertChatMessageRow(payload) {
+  const attempt = Object.assign({}, payload);
+  const optionalCols = ['sticker_url', 'sticker_id', 'sender_name', 'sender_avatar'];
 
-// Supabase Realtime Chat integration via Postgres Changes only.
-// Fix #2: one channel, created once, with auto-reconnect. The old code
-// returned early whenever a channel object existed — even if its
-// subscription had died (TIMED_OUT / CHANNEL_ERROR) — so messages silently
-// stopped arriving until the page was reloaded. It also broadcast every
-// message on top of the postgres_changes INSERT, which could double-send.
+  for (let pass = 0; pass <= optionalCols.length; pass++) {
+    const query = supabaseClient.from('messages').insert(attempt);
+    if (query && typeof query.select === 'function') {
+      const { data, error } = await query.select('id,created_at').single();
+      if (!error) return data;
+      const msg = String((error && error.message) || '');
+      const code = String((error && error.code) || '');
+      if (code === 'PGRST116' || /no rows|multiple \(or no\) rows/i.test(msg)) return null;
+
+      if (code === 'PGRST204' || code === '42703' || /column|schema cache/i.test(msg)) {
+        const colMatch = msg.match(/'([a-zA-Z0-9_]+)'/);
+        let removed = false;
+        if (colMatch && colMatch[1] && Object.prototype.hasOwnProperty.call(attempt, colMatch[1]) && colMatch[1] !== 'message_type') {
+          unsupportedMessageColumns.add(colMatch[1]);
+          delete attempt[colMatch[1]];
+          removed = true;
+        } else {
+          for (const optCol of optionalCols) {
+            if (Object.prototype.hasOwnProperty.call(attempt, optCol)) {
+              unsupportedMessageColumns.add(optCol);
+              delete attempt[optCol];
+              removed = true;
+            }
+          }
+        }
+        if (removed) continue;
+      }
+      throw error;
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+  throw new Error('Could not insert message');
+}
+
 let chatRealtimeRetry = 0;
 let chatRealtimeRetryTimer = null;
 let chatRealtimeConnected = false;
 function subscribeToRealtimeChat() {
-  if (!supabaseClient) return;
+  if (!supabaseClient || typeof supabaseClient.channel !== 'function') return;
   if (chatRealtimeChannel) {
     const st = chatRealtimeChannel.state || '';
-    if (st === 'joined' || st === 'joining') return; // Already subscribed
+    if (st === 'joined' || st === 'joining') return;
     try { supabaseClient.removeChannel(chatRealtimeChannel); } catch (_) {}
     chatRealtimeChannel = null;
   }
@@ -17137,7 +17532,7 @@ function subscribeToRealtimeChat() {
           chatRealtimeConnected = false;
           console.warn('Supabase Realtime Chat subscription lost:', status, err || '');
           chatRealtimeChannel = null;
-          const delay = Math.min(1000 * Math.pow(2, chatRealtimeRetry), 10000);
+          const delay = Math.min(1000 * Math.pow(2, chatRealtimeRetry), 8000);
           chatRealtimeRetry += 1;
           if (chatRealtimeRetryTimer) clearTimeout(chatRealtimeRetryTimer);
           chatRealtimeRetryTimer = setTimeout(() => { chatRealtimeRetryTimer = null; subscribeToRealtimeChat(); }, delay);
@@ -17149,12 +17544,6 @@ function subscribeToRealtimeChat() {
   }
 }
 
-// Polling safety net: poll the open chat / inbox every 20s, whether or
-// not the Realtime channel looks healthy. SUBSCRIBED does not mean the
-// messages table is in the realtime publication — a healthy-looking
-// channel can deliver nothing at all, and without this poll those
-// messages would only appear after a page refresh. Realtime is the fast
-// path; this is what guarantees delivery.
 function pollChatOnce() {
   if (!supabaseClient) return;
   if (activeChatThreadId) {
@@ -17168,64 +17557,38 @@ function pollChatOnce() {
 let chatPollTimer = null;
 function startChatPolling() {
   if (chatPollTimer) return;
-  chatPollTimer = setInterval(pollChatOnce, 20000);
+  chatPollTimer = setInterval(pollChatOnce, 15000);
 }
 
-// Best-effort client-side cleanup of messages older than 48 hours
-// (fix #3). The SQL function + pg_cron job in supabase-setup.sql is the
-// primary deleter; this runs on every history load so old rows disappear
-// from the app even before the next scheduled run.
-let chatCleanupRunning = false;
 async function cleanupExpiredChatMessages() {
-  if (!supabaseClient || chatCleanupRunning) return;
-  const q = supabaseClient.from('messages');
-  if (!q || typeof q.delete !== 'function') return; // local adapter: no delete
-  chatCleanupRunning = true;
-  try {
-    await supabaseClient.from('messages').delete().lt('created_at', chatCutoffIso());
-  } catch (_) {
-    // Ignore: SQL cleanup is the primary path.
-  } finally {
-    chatCleanupRunning = false;
-  }
+  // Data preservation: never delete rows from public.messages automatically.
+  return;
 }
 
-
-// Handle incoming messages from Postgres Changes
 function handleIncomingRealtimeMessage(rawMsg) {
   if (!rawMsg || !rawMsg.content) return;
-  if (isChatMessageExpired(rawMsg)) return; // fix #3: never show 48h+ old rows
-
-  // Identity for Realtime is the auth user only: a cached profile id from
-  // another account must never decide whose conversation this is.
   const myId = (currentAuthUser && currentAuthUser.id) || 'my_user';
+  const myIdLower = String(myId).toLowerCase();
 
-  // Fix #2: dedupe by id AND by sender+content fingerprint (15s window).
-  // The old 3s window let the same message render twice when Realtime
-  // was slow, because the optimistic copy and the DB copy have different
-  // ids and can arrive more than 3s apart.
   if (isDuplicateChatMessage(rawMsg)) return;
 
-  // Determine thread match
   const senderId = String(rawMsg.sender_id || '');
   const receiverId = String(rawMsg.receiver_id || '');
-  // Isolation: ignore messages where the current user is neither sender
-  // nor receiver — they belong to another account, never to this inbox.
   const owner = getChatOwnerId();
-  if (owner !== 'anon' && senderId !== owner && receiverId !== owner) return;
-  const otherParticipantId = (senderId === String(myId)) ? receiverId : senderId;
+  if (owner !== 'anon' && senderId.toLowerCase() !== owner.toLowerCase() && receiverId.toLowerCase() !== owner.toLowerCase()) return;
+  const otherParticipantId = (senderId.toLowerCase() === myIdLower) ? receiverId : senderId;
 
   let thread = findChatThreadByPartner(otherParticipantId);
   if (!thread) {
-    // Create new thread for new incoming conversation
-    const knownCreator = creators.find(c => c.id === otherParticipantId || c.user_id === otherParticipantId || c.handle === otherParticipantId);
+    const knownFriend = (followedFriendsList || []).find(f => String(f.user_id || '').toLowerCase() === otherParticipantId.toLowerCase());
+    const knownCreator = knownFriend || creators.find(c => String(c.id || '').toLowerCase() === otherParticipantId.toLowerCase() || String(c.user_id || '').toLowerCase() === otherParticipantId.toLowerCase());
     thread = {
       id: 'thread_' + otherParticipantId,
       creatorId: otherParticipantId,
       user_id: otherParticipantId,
       owner_id: owner,
-      user: knownCreator ? knownCreator.name : (rawMsg.sender_name || 'Creator'),
-      handle: knownCreator ? knownCreator.handle : otherParticipantId,
+      user: knownCreator ? knownCreator.name : (rawMsg.sender_name || authorFallbackHandle(otherParticipantId)),
+      handle: knownCreator ? (knownCreator.handle || knownCreator.username) : authorFallbackHandle(otherParticipantId),
       avatar_url: knownCreator ? knownCreator.avatar_url : (rawMsg.sender_avatar || null),
       messages: []
     };
@@ -17234,10 +17597,7 @@ function handleIncomingRealtimeMessage(rawMsg) {
     thread.owner_id = owner;
   }
 
-  const isMe = (senderId === String(myId));
-  // Fix #1: a partner's latest message carries their current avatar —
-  // keep the thread avatar in sync with it, so the header and thread list
-  // never show a stale logo for this person.
+  const isMe = (senderId.toLowerCase() === myIdLower);
   if (!isMe && rawMsg.sender_avatar) thread.avatar_url = rawMsg.sender_avatar;
   if (!isMe && rawMsg.sender_name && (!thread.user || thread.user === 'Creator')) thread.user = rawMsg.sender_name;
 
@@ -17248,8 +17608,8 @@ function handleIncomingRealtimeMessage(rawMsg) {
     sender: isMe ? 'me' : 'them',
     content: rawMsg.content,
     text: rawMsg.content,
-    message_type: rawMsg.message_type || (rawMsg.sticker_url ? 'sticker' : 'text'),
-    sticker_url: rawMsg.sticker_url || null,
+    message_type: rawMsg.message_type || (rawMsg.sticker_url || STICKER_URL_SET.has(rawMsg.content) ? 'sticker' : 'text'),
+    sticker_url: rawMsg.sticker_url || (rawMsg.message_type === 'sticker' ? rawMsg.content : null),
     sticker_id: rawMsg.sticker_id || null,
     sender_name: rawMsg.sender_name,
     sender_avatar: rawMsg.sender_avatar,
@@ -17257,24 +17617,28 @@ function handleIncomingRealtimeMessage(rawMsg) {
     time: formatRelativeTime(rawMsg.created_at)
   };
 
-  pruneExpiredChatMessages(thread);
   thread.messages.push(newMsg);
+  thread.messages.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
   markChatMessageSeen(newMsg);
   saveChatThreadsToStorage();
 
-  // If this thread is currently open, re-render messages instantly
-  if (activeChatThreadId === thread.id) {
-    renderChatMessages(thread);
+  if (isMe) {
+    const pk = chatPartnerKey(otherParticipantId);
+    const cur = chatSentCountCache.get(pk);
+    const nextCount = thread.messages.filter(m => String(m.sender_id || '').toLowerCase() === myIdLower).length;
+    chatSentCountCache.set(pk, { count: cur ? Math.max(cur.count, nextCount) : nextCount, synced: false });
   }
 
-  // Update Inbox thread list previews and timestamps
+  const activeThread = chatThreads.find(t => t.id === activeChatThreadId);
+  const activePartnerKey = activeThread ? chatPartnerKey(resolveChatPartnerId(activeThread)) : '';
+  if (activeChatThreadId === thread.id || (activePartnerKey && activePartnerKey === chatPartnerKey(otherParticipantId))) {
+    renderChatMessages(thread);
+    updateChatLimitUI();
+  }
+
   renderChatThreads();
 }
 
-
-// The partner id to query with: the first real user id (UUID / usr_*)
-  // among the recipient object and the thread keys. A numeric profile id
-// would pair with my UUID in the .or() query and match zero rows.
 function resolveChatPartnerId(thread) {
   const candidates = [];
   if (activeChatRecipient) candidates.push(activeChatRecipient.user_id, activeChatRecipient.id, activeChatRecipient.profile_id);
@@ -17283,22 +17647,23 @@ function resolveChatPartnerId(thread) {
   return '';
 }
 
-// Fetch message history between current user and thread participant from Supabase
 async function loadSupabaseMessagesForThread(thread) {
   if (!supabaseClient || !thread) return;
   if (!chatThreadBelongsToCurrentUser(thread)) return;
-  pruneExpiredChatMessages(thread);
-  cleanupExpiredChatMessages(); // fix #3: delete 48h+ rows in the background
-  const myId = (currentAuthUser && currentAuthUser.id) || profile.id || 'my_user';
+  const myId = (currentAuthUser && currentAuthUser.id) || '';
+  if (!myId) return;
   const otherId = resolveChatPartnerId(thread);
-  if (!otherId) return; // no real partner id to query with
+  if (!otherId) return;
+
+  const flightKey = String(thread.id || otherId);
+  if (chatThreadFetchInFlight.has(flightKey)) return;
+  chatThreadFetchInFlight.add(flightKey);
 
   try {
     const { data, error } = await supabaseClient
       .from('messages')
       .select('*')
       .or(`and(sender_id.eq.${myId},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${myId})`)
-      .gte('created_at', chatCutoffIso()) // fix #3: never fetch 48h+ old messages
       .order('created_at', { ascending: true })
       .limit(100);
 
@@ -17307,71 +17672,78 @@ async function loadSupabaseMessagesForThread(thread) {
       return;
     }
 
-    // Heal the thread to the resolved partner id (a numeric id stored
-    // on the thread can never match a DB row).
     if (thread.user_id !== otherId) thread.user_id = otherId;
     if (thread.creatorId !== otherId) thread.creatorId = otherId;
 
-    if (data && data.length > 0) {
-      data.forEach(row => {
-        if (isChatMessageExpired(row)) return;
-        const exists = thread.messages.some(m => chatMessagesAreSame(m, row));
-        if (!exists) {
-          const isMe = String(row.sender_id) === String(myId);
-          const msg = {
-            id: row.id,
-            sender_id: row.sender_id,
-            receiver_id: row.receiver_id,
-            sender: isMe ? 'me' : 'them',
-            content: row.content,
-            text: row.content,
-            message_type: row.message_type || (row.sticker_url ? 'sticker' : 'text'),
-            sticker_url: row.sticker_url || null,
-            sticker_id: row.sticker_id || null,
-            sender_name: row.sender_name,
-            sender_avatar: row.sender_avatar,
-            created_at: row.created_at,
-            time: formatChatTime(row.created_at)
-          };
-          thread.messages.push(msg);
-          markChatMessageSeen(msg);
-        }
-      });
+    const rows = Array.isArray(data) ? data : [];
+    const myIdLower = String(myId).toLowerCase();
+    let added = 0;
 
-      // Sort thread messages chronologically
-      thread.messages.sort((a,b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
-      pruneExpiredChatMessages(thread);
+    rows.forEach(row => {
+      const exists = thread.messages.some(m => chatMessagesAreSame(m, row));
+      if (!exists) {
+        const isMe = String(row.sender_id || '').toLowerCase() === myIdLower;
+        const msg = {
+          id: row.id,
+          sender_id: row.sender_id,
+          receiver_id: row.receiver_id,
+          sender: isMe ? 'me' : 'them',
+          content: row.content,
+          text: row.content,
+          message_type: row.message_type || (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'),
+          sticker_url: row.sticker_url || (row.message_type === 'sticker' ? row.content : null),
+          sticker_id: row.sticker_id || null,
+          sender_name: row.sender_name,
+          sender_avatar: row.sender_avatar,
+          created_at: row.created_at,
+          time: formatChatTime(row.created_at)
+        };
+        thread.messages.push(msg);
+        markChatMessageSeen(msg);
+        added++;
+      }
+    });
+
+    const serverSentCount = rows.filter(r => String(r.sender_id || '').toLowerCase() === myIdLower).length;
+    const pKey = chatPartnerKey(otherId);
+    const prevCached = chatSentCountCache.get(pKey);
+    if (!prevCached || serverSentCount !== prevCached.count) {
+      if (rows.length < 100) {
+        chatSentCountCache.set(pKey, { count: serverSentCount, synced: true });
+      }
+    }
+
+    if (added > 0) {
+      thread.messages.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
       saveChatThreadsToStorage();
-
       if (activeChatThreadId === thread.id) {
         renderChatMessages(thread);
       }
       renderChatThreads();
     }
-  } catch(err) {
+    if (activeChatThreadId === thread.id) {
+      updateChatLimitUI();
+    }
+  } catch (err) {
     console.warn('Error fetching messages from Supabase:', err);
+  } finally {
+    chatThreadFetchInFlight.delete(flightKey);
   }
 }
 
-
-// Fetch all conversation threads for logged-in user from Supabase messages table
 async function loadUserChatThreadsFromSupabase() {
   if (!supabaseClient) return;
-  pruneAllExpiredChatMessages();
-  cleanupExpiredChatMessages(); // fix #3: delete 48h+ rows in the background
-  // Isolation: history loads only for the authenticated user. A cached
-  // profile id from another account must never pull their threads.
-  const myId = currentAuthUser && currentAuthUser.id;
+  const myId = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id) : '';
   if (!myId) return;
+  const myIdLower = myId.toLowerCase();
 
   try {
     const { data, error } = await supabaseClient
       .from('messages')
       .select('*')
       .or(`sender_id.eq.${myId},receiver_id.eq.${myId}`)
-      .gte('created_at', chatCutoffIso()) // fix #3: never fetch 48h+ old messages
       .order('created_at', { ascending: true })
-      .limit(200);
+      .limit(250);
 
     if (error) {
       console.warn('loadUserChatThreadsFromSupabase note:', error.message || error);
@@ -17381,12 +17753,9 @@ async function loadUserChatThreadsFromSupabase() {
     if (data && Array.isArray(data) && data.length > 0) {
       const grouped = {};
       data.forEach(row => {
-        const isMe = String(row.sender_id) === String(myId);
+        const isMe = String(row.sender_id || '').toLowerCase() === myIdLower;
         const partnerId = isMe ? String(row.receiver_id) : String(row.sender_id);
-        if (!grouped[partnerId]) {
-          grouped[partnerId] = [];
-        }
-        if (isChatMessageExpired(row)) return;
+        if (!grouped[partnerId]) grouped[partnerId] = [];
         grouped[partnerId].push({
           id: row.id,
           sender_id: row.sender_id,
@@ -17394,8 +17763,8 @@ async function loadUserChatThreadsFromSupabase() {
           sender: isMe ? 'me' : 'them',
           content: row.content,
           text: row.content,
-          message_type: row.message_type || (row.sticker_url ? 'sticker' : 'text'),
-          sticker_url: row.sticker_url || null,
+          message_type: row.message_type || (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'),
+          sticker_url: row.sticker_url || (row.message_type === 'sticker' ? row.content : null),
           sticker_id: row.sticker_id || null,
           sender_name: row.sender_name,
           sender_avatar: row.sender_avatar,
@@ -17404,24 +17773,27 @@ async function loadUserChatThreadsFromSupabase() {
         });
       });
 
-      for (const partnerId of Object.keys(grouped)) {
-        const knownCreator = creators.find(c => c.id === partnerId || c.user_id === partnerId || c.handle === partnerId);
+      const unknownPartnerIds = Object.keys(grouped).filter(pid => !authorProfileFor(pid));
+      if (unknownPartnerIds.length) {
+        await loadAuthorProfiles(unknownPartnerIds);
+      }
 
-        let userName = knownCreator ? knownCreator.name : null;
-        let userHandle = knownCreator ? knownCreator.handle : null;
+      for (const partnerId of Object.keys(grouped)) {
+        const ap = authorProfileFor(partnerId);
+        const knownCreator = ap || creators.find(c => String(c.id || '') === partnerId || String(c.user_id || '') === partnerId);
+
+        let userName = knownCreator ? (knownCreator.display_name || knownCreator.full_name || knownCreator.name || knownCreator.username) : null;
+        let userHandle = knownCreator ? (knownCreator.username || knownCreator.handle) : null;
         let userAvatar = knownCreator ? knownCreator.avatar_url : null;
 
         if (!userName) {
-          const partnerMsg = grouped[partnerId].find(m => String(m.sender_id) === String(partnerId));
+          const partnerMsg = grouped[partnerId].find(m => String(m.sender_id || '').toLowerCase() === partnerId.toLowerCase());
           if (partnerMsg) {
             userName = partnerMsg.sender_name;
-            userAvatar = partnerMsg.sender_avatar;
+            userAvatar = userAvatar || partnerMsg.sender_avatar;
           }
         }
 
-        // One thread per partner: match by id OR handle, so a thread
-        // stored under a numeric profile id merges with this UUID thread
-        // instead of becoming a second row for the same person.
         let thread = findChatThreadByPartner(partnerId, userHandle);
         if (!thread) {
           thread = {
@@ -17429,8 +17801,8 @@ async function loadUserChatThreadsFromSupabase() {
             creatorId: partnerId,
             user_id: partnerId,
             owner_id: getChatOwnerId(),
-            user: userName || 'Creator',
-            handle: userHandle || partnerId.slice(0, 8),
+            user: userName || authorFallbackHandle(partnerId),
+            handle: userHandle || authorFallbackHandle(partnerId),
             avatar_url: userAvatar || '',
             messages: []
           };
@@ -17439,7 +17811,6 @@ async function loadUserChatThreadsFromSupabase() {
           if (userName && (!thread.user || thread.user === 'Creator')) thread.user = userName;
           if (userAvatar && !thread.avatar_url) thread.avatar_url = userAvatar;
           if (userHandle && (!thread.handle || thread.handle === partnerId)) thread.handle = userHandle;
-          // Heal the stored thread to the canonical partner id.
           thread.creatorId = partnerId;
           thread.user_id = partnerId;
           if (!thread.owner_id) thread.owner_id = getChatOwnerId();
@@ -17452,19 +17823,13 @@ async function loadUserChatThreadsFromSupabase() {
             markChatMessageSeen(newM);
           }
         });
-        thread.messages.sort((a,b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
-        pruneExpiredChatMessages(thread);
-        // Fix #1: the partner's latest message carries their current
-        // avatar — use it, so the thread list never shows a stale logo.
-        const lastPartnerMsg = grouped[partnerId].filter(m => String(m.sender_id) === String(partnerId)).pop();
-        if (lastPartnerMsg && lastPartnerMsg.sender_avatar) thread.avatar_url = lastPartnerMsg.sender_avatar;
+        thread.messages.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
       }
 
-      // One row per partner, only this account's conversations.
       isolateChatThreadsForCurrentUser();
       renderChatThreads();
     }
-  } catch(err) {
+  } catch (err) {
     console.warn('loadUserChatThreadsFromSupabase error:', err);
   }
 }
@@ -20194,8 +20559,11 @@ function goPage(page, navEl) {
       loadCreatorsFromSupabase();
     } else if (page === 'inbox') {
       renderInbox();
-      renderChatThreads();
-      loadUserChatThreadsFromSupabase();
+      if (typeof loadMessagesScreenData === 'function') loadMessagesScreenData();
+      else {
+        renderChatThreads();
+        loadUserChatThreadsFromSupabase();
+      }
     }
     }
   }
