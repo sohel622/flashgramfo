@@ -16219,11 +16219,15 @@ async function sendSharedVideoToSelectedFriend() {
       chatThreads.unshift(thread);
     }
 
-    const encodedVideo = buildSharedVideoContent(v, note);
+    const sharePayload = buildSharedVideoPayload(v, note);
     const ok = await sendChatMessageWithContent({
-      content: encodedVideo,
-      message_type: 'video',
+      content: sharePayload.content,
+      message_type: sharePayload.message_type,
+      sticker_url: sharePayload.sticker_url,
+      sticker_id: sharePayload.sticker_id,
       note: note,
+      meta: sharePayload.meta,
+      isVideoShare: true,
       recipient: friend,
       thread: thread,
       skipRestoreInput: true
@@ -17455,7 +17459,7 @@ const STICKERS = [
 ];
 const STICKER_URL_SET = new Set(STICKERS.map(s => s.url));
 function isStickerMessage(m) {
-  if (!m) return false;
+  if (!m || isVideoShareMessage(m)) return false;
   return m.message_type === 'sticker' || Boolean(m.sticker_url) || STICKER_URL_SET.has(m.content);
 }
 function stickerUrlForMessage(m) {
@@ -17468,31 +17472,92 @@ function stickerLabelForMessage(m) {
   return s ? s.label : 'Sticker';
 }
 const CHAT_VIDEO_SHARE_PREFIX = '__RF_VIDEO__:';
+const CHAT_VIDEO_SHARE_STICKER_ID = '__RF_VIDEO__';
+const CHAT_VIDEO_SHARE_HASH = '#rfv=';
+const CHAT_VIDEO_SHARE_DEFAULT_CONTENT = '🎬 Shared video';
+
+function stripSharedVideoHash(url) {
+  const s = String(url || '');
+  const idx = s.indexOf(CHAT_VIDEO_SHARE_HASH);
+  return idx >= 0 ? s.slice(0, idx) : s;
+}
+function buildStickerUrlFromVideoMeta(meta) {
+  if (!meta || typeof meta !== 'object') return '';
+  const encodedJson = JSON.stringify(meta);
+  const cleanVideoUrl = stripSharedVideoHash(meta.url || '').split('#')[0];
+  const cleanPosterUrl = stripSharedVideoHash(meta.poster || '').split('#')[0];
+  if (/^https?:\/\//i.test(cleanVideoUrl)) {
+    return cleanVideoUrl + CHAT_VIDEO_SHARE_HASH + encodeURIComponent(encodedJson);
+  }
+  if (/^https?:\/\//i.test(cleanPosterUrl)) {
+    return cleanPosterUrl + CHAT_VIDEO_SHARE_HASH + encodeURIComponent(encodedJson);
+  }
+  return CHAT_VIDEO_SHARE_PREFIX + encodedJson;
+}
 function isVideoShareMessage(m) {
   if (!m) return false;
   if (m.message_type === 'video' || m.message_type === 'shared_video') return true;
-  return typeof m.content === 'string' && m.content.startsWith(CHAT_VIDEO_SHARE_PREFIX);
+  if (typeof m.content === 'string' && m.content.startsWith(CHAT_VIDEO_SHARE_PREFIX)) return true;
+  if (typeof m.sticker_id === 'string' && (m.sticker_id === CHAT_VIDEO_SHARE_STICKER_ID || m.sticker_id.startsWith(CHAT_VIDEO_SHARE_PREFIX))) return true;
+  if (typeof m.sticker_url === 'string' && (m.sticker_url.includes(CHAT_VIDEO_SHARE_HASH) || m.sticker_url.startsWith(CHAT_VIDEO_SHARE_PREFIX))) return true;
+  return false;
 }
 function parseSharedVideoMessage(m) {
   if (!m) return null;
   const raw = typeof m.content === 'string' ? m.content : '';
+  const sUrl = typeof m.sticker_url === 'string' ? m.sticker_url : '';
+  const sId = typeof m.sticker_id === 'string' ? m.sticker_id : '';
+  let parsed = null;
+
   if (raw.startsWith(CHAT_VIDEO_SHARE_PREFIX)) {
     try {
       const obj = JSON.parse(raw.slice(CHAT_VIDEO_SHARE_PREFIX.length));
-      if (obj && typeof obj === 'object') return obj;
+      if (obj && typeof obj === 'object') parsed = obj;
     } catch (_) {}
   }
-  if (m.message_type === 'video' || m.message_type === 'shared_video') {
-    try {
-      const obj = JSON.parse(raw);
-      if (obj && typeof obj === 'object') return obj;
-    } catch (_) {
-      return { id: '', url: raw, poster: '', title: 'Shared video', author: '' };
+  if (!parsed && sUrl) {
+    const hashIdx = sUrl.indexOf(CHAT_VIDEO_SHARE_HASH);
+    if (hashIdx >= 0) {
+      try {
+        const obj = JSON.parse(decodeURIComponent(sUrl.slice(hashIdx + CHAT_VIDEO_SHARE_HASH.length)));
+        if (obj && typeof obj === 'object') {
+          if (!obj.url) obj.url = sUrl.slice(0, hashIdx);
+          parsed = obj;
+        }
+      } catch (_) {}
+    } else if (sUrl.startsWith(CHAT_VIDEO_SHARE_PREFIX)) {
+      try {
+        const obj = JSON.parse(sUrl.slice(CHAT_VIDEO_SHARE_PREFIX.length));
+        if (obj && typeof obj === 'object') parsed = obj;
+      } catch (_) {}
     }
   }
-  return null;
+  if (!parsed && sId.startsWith(CHAT_VIDEO_SHARE_PREFIX)) {
+    const suffix = sId.slice(CHAT_VIDEO_SHARE_PREFIX.length);
+    try {
+      const obj = JSON.parse(suffix);
+      if (obj && typeof obj === 'object') parsed = obj;
+    } catch (_) {
+      parsed = { id: suffix, url: stripSharedVideoHash(sUrl), poster: '', title: 'Shared video', author: '' };
+    }
+  }
+  if (!parsed && (m.message_type === 'video' || m.message_type === 'shared_video')) {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') parsed = obj;
+    } catch (_) {
+      parsed = { id: '', url: raw, poster: '', title: 'Shared video', author: '' };
+    }
+  }
+  if (parsed) {
+    if (parsed.url) parsed.url = stripSharedVideoHash(parsed.url);
+    if (!parsed.note && raw && raw !== CHAT_VIDEO_SHARE_DEFAULT_CONTENT && !raw.startsWith(CHAT_VIDEO_SHARE_PREFIX)) {
+      parsed.note = raw;
+    }
+  }
+  return parsed;
 }
-function buildSharedVideoContent(v, note) {
+function buildSharedVideoMeta(v, note) {
   const videoUrl = (typeof cloudVideoUrlFor === 'function' ? cloudVideoUrlFor(v) : '') ||
     (typeof bestVideoSrc === 'function' ? bestVideoSrc(v) : '') ||
     v.videoUrl || v.video_url || v.url || '';
@@ -17503,18 +17568,34 @@ function buildSharedVideoContent(v, note) {
   const authorHandle = String((authorObj && authorObj.username) || v.username || v.handle || (v.user_id ? authorFallbackHandle(v.user_id) : 'creator')).replace(/^@/, '');
   const authorName = String((authorObj && (authorObj.display_name || authorObj.full_name)) || v.userDisplayName || v.user || authorHandle).trim();
   const rawTitle = (v.caption && String(v.caption).trim()) || (v.title && String(v.title).trim()) || ('Video by @' + authorHandle);
-  const cleanNote = String(note || '').trim();
+  const maxLen = typeof CHAT_MAX_TEXT_LENGTH === 'number' ? CHAT_MAX_TEXT_LENGTH : 30;
+  const cleanNote = Array.from(String(note || '').trim()).slice(0, maxLen).join('');
   const payloadObj = {
     id: String(v.id || ''),
-    url: String(videoUrl || ''),
+    url: stripSharedVideoHash(String(videoUrl || '')),
     poster: String(posterUrl || ''),
-    title: String(rawTitle).slice(0, 120),
+    title: String(rawTitle).slice(0, 100),
     author: authorHandle.slice(0, 40),
-    authorName: authorName.slice(0, 50),
+    authorName: authorName.slice(0, 40),
     authorId: v.user_id ? String(v.user_id) : ''
   };
   if (cleanNote) payloadObj.note = cleanNote;
-  return CHAT_VIDEO_SHARE_PREFIX + JSON.stringify(payloadObj);
+  return payloadObj;
+}
+function buildSharedVideoPayload(v, note) {
+  const meta = buildSharedVideoMeta(v, note);
+  const shortContent = meta.note || CHAT_VIDEO_SHARE_DEFAULT_CONTENT;
+  return {
+    content: shortContent,
+    message_type: 'sticker',
+    sticker_url: buildStickerUrlFromVideoMeta(meta),
+    sticker_id: CHAT_VIDEO_SHARE_STICKER_ID,
+    note: meta.note || '',
+    meta: meta
+  };
+}
+function buildSharedVideoContent(v, note) {
+  return CHAT_VIDEO_SHARE_PREFIX + JSON.stringify(buildSharedVideoMeta(v, note));
 }
 
 const CHAT_MAX_SENT_PER_FRIEND = 10;
@@ -18287,6 +18368,7 @@ async function openSharedVideoFromChat(encodedOrObj) {
     try { meta = JSON.parse(decodeURIComponent(encodedOrObj)); } catch (_) {}
   }
   if (!meta) return false;
+  if (meta.url) meta = Object.assign({}, meta, { url: stripSharedVideoHash(meta.url) });
 
   const prevThreadId = activeChatThreadId;
   const postId = meta.id ? String(meta.id) : '';
@@ -18505,9 +18587,10 @@ async function sendChatMessageWithContent(opts) {
   const targetRecipient = (opts && opts.recipient) || activeChatRecipient;
   if (!targetThread) return false;
 
-  const isSticker = (opts && opts.message_type === 'sticker') || Boolean(opts && opts.sticker_url);
-  const isVideoShare = (opts && (opts.message_type === 'video' || opts.message_type === 'shared_video')) ||
+  const isVideoShare = Boolean(opts && opts.isVideoShare) || isVideoShareMessage(opts) ||
+    (opts && (opts.message_type === 'video' || opts.message_type === 'shared_video')) ||
     (typeof content === 'string' && content.startsWith(CHAT_VIDEO_SHARE_PREFIX));
+  const isSticker = !isVideoShare && ((opts && opts.message_type === 'sticker') || Boolean(opts && opts.sticker_url));
 
   if (!isSticker && !isVideoShare && Array.from(content).length > CHAT_MAX_TEXT_LENGTH) {
     showToast('Text messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
@@ -18516,6 +18599,38 @@ async function sendChatMessageWithContent(opts) {
   if (isVideoShare && opts && opts.note && Array.from(String(opts.note)).length > CHAT_MAX_TEXT_LENGTH) {
     showToast('Messages are limited to ' + CHAT_MAX_TEXT_LENGTH + ' characters');
     return false;
+  }
+
+  let dbContent = String(content || '');
+  let dbStickerUrl = (opts && opts.sticker_url) || null;
+  let dbStickerId = (opts && opts.sticker_id) || null;
+  let msgType = isSticker ? 'sticker' : 'text';
+
+  if (isVideoShare) {
+    const parsedMeta = (opts && opts.meta) || parseSharedVideoMessage({
+      content: dbContent,
+      sticker_url: dbStickerUrl,
+      sticker_id: dbStickerId,
+      message_type: opts && opts.message_type
+    });
+    const noteText = String((opts && opts.note) || (parsedMeta && parsedMeta.note) || '').trim();
+    if (noteText) {
+      dbContent = Array.from(noteText).slice(0, CHAT_MAX_TEXT_LENGTH).join('');
+    } else if (Array.from(dbContent).length <= CHAT_MAX_TEXT_LENGTH && dbContent.trim() && !dbContent.startsWith(CHAT_VIDEO_SHARE_PREFIX)) {
+      dbContent = dbContent.trim();
+    } else {
+      dbContent = CHAT_VIDEO_SHARE_DEFAULT_CONTENT;
+    }
+    if (!dbStickerUrl && parsedMeta) {
+      dbStickerUrl = buildStickerUrlFromVideoMeta(parsedMeta);
+    }
+    if (!dbStickerId) {
+      dbStickerId = CHAT_VIDEO_SHARE_STICKER_ID;
+    }
+    msgType = (opts && (opts.message_type === 'text' || opts.message_type === 'sticker')) ? opts.message_type : 'sticker';
+  } else if (isSticker && Array.from(dbContent).length > CHAT_MAX_TEXT_LENGTH) {
+    if (!dbStickerUrl) dbStickerUrl = dbContent;
+    dbContent = '🎨 Sticker';
   }
 
   const myId = String(currentAuthUser.id);
@@ -18542,7 +18657,6 @@ async function sendChatMessageWithContent(opts) {
   const partnerKey = chatPartnerKey(recipientId);
   chatSentCountCache.set(partnerKey, { count: currentSentCount + 1, synced: true });
 
-  const msgType = isSticker ? 'sticker' : (isVideoShare ? 'video' : 'text');
   const nowIso = new Date().toISOString();
   const clientMsgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
 
@@ -18551,11 +18665,11 @@ async function sendChatMessageWithContent(opts) {
     sender_id: myId,
     receiver_id: String(recipientId),
     sender: 'me',
-    content: content,
-    text: (isSticker || isVideoShare) ? '' : content,
+    content: dbContent,
+    text: (isSticker || isVideoShare) ? '' : dbContent,
     message_type: msgType,
-    sticker_url: (opts && opts.sticker_url) || null,
-    sticker_id: (opts && opts.sticker_id) || null,
+    sticker_url: dbStickerUrl,
+    sticker_id: dbStickerId,
     sender_name: myName,
     sender_avatar: myAvatar,
     created_at: nowIso,
@@ -18576,17 +18690,20 @@ async function sendChatMessageWithContent(opts) {
       const payload = {
         sender_id: myId,
         receiver_id: String(recipientId),
-        content: content,
+        content: dbContent,
         message_type: msgType,
         created_at: nowIso
       };
       if (!unsupportedMessageColumns.has('sender_name') && myName) payload.sender_name = myName;
       if (!unsupportedMessageColumns.has('sender_avatar') && myAvatar) payload.sender_avatar = myAvatar;
-      if (isSticker) {
-        if (!unsupportedMessageColumns.has('sticker_url')) payload.sticker_url = (opts && opts.sticker_url) || content;
-        if (!unsupportedMessageColumns.has('sticker_id') && opts && opts.sticker_id) payload.sticker_id = opts.sticker_id;
+      if (isSticker || isVideoShare) {
+        if (!unsupportedMessageColumns.has('sticker_url') && (dbStickerUrl || isSticker)) payload.sticker_url = dbStickerUrl || dbContent;
+        if (!unsupportedMessageColumns.has('sticker_id') && dbStickerId) payload.sticker_id = dbStickerId;
       }
       const inserted = await insertChatMessageRow(payload);
+      if (payload.message_type && newMsg.message_type !== payload.message_type) {
+        newMsg.message_type = payload.message_type;
+      }
       if (inserted && inserted.id) {
         seenChatMessageIds.delete(String(clientMsgId));
         newMsg.id = inserted.id;
@@ -18627,15 +18744,28 @@ async function sendChatMessageWithContent(opts) {
 async function insertChatMessageRow(payload) {
   const attempt = Object.assign({}, payload);
   const optionalCols = ['sticker_url', 'sticker_id', 'sender_name', 'sender_avatar'];
+  let triedTextTypeFallback = false;
 
-  for (let pass = 0; pass <= optionalCols.length; pass++) {
+  for (let pass = 0; pass <= optionalCols.length + 2; pass++) {
     const query = supabaseClient.from('messages').insert(attempt);
     if (query && typeof query.select === 'function') {
       const { data, error } = await query.select('id,created_at').single();
-      if (!error) return data;
+      if (!error) {
+        payload.message_type = attempt.message_type;
+        return data;
+      }
       const msg = String((error && error.message) || '');
       const code = String((error && error.code) || '');
-      if (code === 'PGRST116' || /no rows|multiple \(or no\) rows/i.test(msg)) return null;
+      if (code === 'PGRST116' || /no rows|multiple \(or no\) rows/i.test(msg)) {
+        payload.message_type = attempt.message_type;
+        return null;
+      }
+
+      if ((code === '23514' || /check constraint/i.test(msg)) && !triedTextTypeFallback && attempt.message_type !== 'text' && (/message_type|type_check|messages_check/i.test(msg) || !/content/i.test(msg))) {
+        triedTextTypeFallback = true;
+        attempt.message_type = 'text';
+        continue;
+      }
 
       if (code === 'PGRST204' || code === '42703' || /column|schema cache/i.test(msg)) {
         const colMatch = msg.match(/'([a-zA-Z0-9_]+)'/);
@@ -18658,7 +18788,17 @@ async function insertChatMessageRow(payload) {
       throw error;
     }
     const { data, error } = await query;
-    if (error) throw error;
+    if (error) {
+      const msg = String((error && error.message) || '');
+      const code = String((error && error.code) || '');
+      if ((code === '23514' || /check constraint/i.test(msg)) && !triedTextTypeFallback && attempt.message_type !== 'text' && (/message_type|type_check|messages_check/i.test(msg) || !/content/i.test(msg))) {
+        triedTextTypeFallback = true;
+        attempt.message_type = 'text';
+        continue;
+      }
+      throw error;
+    }
+    payload.message_type = attempt.message_type;
     return Array.isArray(data) ? data[0] : data;
   }
   throw new Error('Could not insert message');
@@ -18765,7 +18905,7 @@ function handleIncomingRealtimeMessage(rawMsg) {
   if (!isMe && rawMsg.sender_avatar) thread.avatar_url = rawMsg.sender_avatar;
   if (!isMe && rawMsg.sender_name && (!thread.user || thread.user === 'Creator')) thread.user = rawMsg.sender_name;
 
-  const detectedType = rawMsg.message_type || (isVideoShareMessage(rawMsg) ? 'video' : (rawMsg.sticker_url || STICKER_URL_SET.has(rawMsg.content) ? 'sticker' : 'text'));
+  const detectedType = rawMsg.message_type || (isVideoShareMessage(rawMsg) ? 'sticker' : (rawMsg.sticker_url || STICKER_URL_SET.has(rawMsg.content) ? 'sticker' : 'text'));
   const newMsg = {
     id: rawMsg.id || ('rt_' + Date.now()),
     sender_id: senderId,
@@ -18848,7 +18988,7 @@ async function loadSupabaseMessagesForThread(thread) {
       const exists = thread.messages.some(m => chatMessagesAreSame(m, row));
       if (!exists) {
         const isMe = String(row.sender_id || '').toLowerCase() === myIdLower;
-        const rowType = row.message_type || (isVideoShareMessage(row) ? 'video' : (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'));
+        const rowType = row.message_type || (isVideoShareMessage(row) ? 'sticker' : (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'));
         const msg = {
           id: row.id,
           sender_id: row.sender_id,
@@ -18922,7 +19062,7 @@ async function loadUserChatThreadsFromSupabase() {
         const isMe = String(row.sender_id || '').toLowerCase() === myIdLower;
         const partnerId = isMe ? String(row.receiver_id) : String(row.sender_id);
         if (!grouped[partnerId]) grouped[partnerId] = [];
-        const rowType = row.message_type || (isVideoShareMessage(row) ? 'video' : (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'));
+        const rowType = row.message_type || (isVideoShareMessage(row) ? 'sticker' : (row.sticker_url || STICKER_URL_SET.has(row.content) ? 'sticker' : 'text'));
         grouped[partnerId].push({
           id: row.id,
           sender_id: row.sender_id,
