@@ -541,7 +541,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       background: rgba(0,0,0,0.78);
       color: #fff;
       z-index: 4;
@@ -549,6 +549,13 @@
       text-align: center;
       padding: 16px;
     }
+    .home-video-error-detail {
+      font-size: 11.5px;
+      color: rgba(255,255,255,0.7);
+      max-width: 260px;
+      line-height: 1.35;
+    }
+    .home-video-error-detail:empty { display: none; }
     .home-video-error button {
       background: #fff;
       color: #111;
@@ -779,6 +786,46 @@
       animation: feed-spin .8s linear infinite;
     }
     @keyframes feed-spin { to { transform: rotate(360deg); } }
+    .reel-video-error {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 6;
+      pointer-events: none;
+      padding: 24px;
+    }
+    .video-slide.is-video-error .reel-video-error { display: flex; }
+    .reel-video-error-card {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,0,0,0.76);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      padding: 16px 20px;
+      text-align: center;
+      color: #fff;
+      max-width: 270px;
+    }
+    .reel-video-error-title { font-size: 14px; font-weight: 700; }
+    .reel-video-error-detail { font-size: 11.5px; color: rgba(255,255,255,0.72); line-height: 1.35; }
+    .reel-video-error-detail:empty { display: none; }
+    .reel-video-error-btn {
+      margin-top: 2px;
+      background: #fff;
+      color: #111;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .tap-overlay {
       position: absolute;
       inset: 0;
@@ -4061,6 +4108,17 @@
       pointer-events: none;
       z-index: 2;
     }
+    .ht-video-error {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      pointer-events: none;
+      padding: 24px;
+    }
+    .ht-slide.is-video-error .ht-video-error { display: flex; }
     .ht-back, .ht-sound {
       position: absolute;
       top: calc(env(safe-area-inset-top, 0px) + 10px);
@@ -11792,22 +11850,29 @@ function buildFeed(startIdx) {
   // then mount only the first window: slides 0..2.
   videos.forEach((v, i) => feedEl.appendChild(makeSlidePlaceholder(v, i)));
 
-  // Viewability: a slide becomes the active video only once ~80% of it
-  // is visible (the web equivalent of FlatList's viewabilityConfig).
-  // With full-height slides at most one can be 80% visible at a time,
-  // so the switch is unambiguous while scrolling.
+  // Viewability: a slide becomes the active video once most of it is
+  // visible; if multiple slides report in one callback, activate the
+  // highest-ratio visible slide cleanly.
   feedObserver = new IntersectionObserver(entries => {
+    let bestVisibleIdx = -1;
+    let bestVisibleRatio = 0;
     entries.forEach(e => {
       const idx = +e.target.dataset.idx;
-      if (e.isIntersecting && e.intersectionRatio >= 0.8) {
-        setActive(idx);
+      if (e.isIntersecting && e.intersectionRatio >= 0.78) {
+        if (e.intersectionRatio > bestVisibleRatio) {
+          bestVisibleRatio = e.intersectionRatio;
+          bestVisibleIdx = idx;
+        }
       } else if (idx === activeIdx && e.intersectionRatio < 0.5) {
         // The active video is now less than half visible: cut its
-        // audio immediately. The next video takes over at 80%.
+        // audio immediately. The next video takes over.
         pauseActiveVideoMidScroll();
       }
     });
-  }, { threshold: [0.5, 0.8] });
+    if (bestVisibleIdx >= 0) {
+      setActive(bestVisibleIdx);
+    }
+  }, { threshold: [0.5, 0.78, 0.9] });
 
   feedEl.querySelectorAll('.video-slide').forEach(s => feedObserver.observe(s));
   activeIdx = -1;
@@ -11894,6 +11959,7 @@ function isCapableDevice() {
 }
 function playableVideoUrl(url) {
   if (!url || typeof url !== 'string') return url;
+  url = url.trim();
   // An http:// Cloudinary link is blocked as mixed content on the
   // https site, so the video never loads (black slide). Serve the
   // same file over https instead.
@@ -11910,6 +11976,28 @@ function playableVideoUrl(url) {
     return url.replace('/video/upload/', '/video/upload/' + rendition + '/');
   }
   return url;
+}
+function cloudinaryVideoFallbackUrls(url) {
+  if (!url || typeof url !== 'string') return [];
+  let u = url.trim();
+  if (u.indexOf('http://res.cloudinary.com/') === 0) u = 'https://' + u.slice(7);
+  const marker = '/video/upload/';
+  if (u.indexOf('res.cloudinary.com') === -1 || u.indexOf(marker) === -1) return [];
+  const mi = u.indexOf(marker);
+  const head = u.slice(0, mi + marker.length);
+  const tailParts = u.slice(mi + marker.length).split(/[?#]/)[0].split('/');
+  while (tailParts.length > 1 && !/^v\d+$/.test(tailParts[0]) && tailParts[0].indexOf('.') === -1) {
+    tailParts.shift();
+  }
+  let cleanTail = tailParts.join('/');
+  if (!cleanTail) return [];
+  if (/\.(mov|mkv|avi|webm|3gp|m4v)$/i.test(cleanTail)) {
+    cleanTail = cleanTail.replace(/\.(mov|mkv|avi|webm|3gp|m4v)$/i, '.mp4');
+  }
+  const transforms = isCapableDevice()
+    ? ['w_720,q_auto,vc_h264,f_mp4', 'w_480,q_auto,vc_h264:main,f_mp4', 'w_360,q_auto,vc_h264:baseline,f_mp4', 'w_360,q_auto,f_mp4']
+    : ['w_360,q_auto,vc_h264,f_mp4', 'w_360,q_auto,vc_h264:baseline,f_mp4', 'w_480,q_auto,vc_h264:main,f_mp4'];
+  return transforms.map(tr => head + tr + '/' + cleanTail);
 }
 // ── Every <video> the app creates goes through one attribute set ──
 // autoplay + muted: muted autoplay is allowed on Android/iOS, so the
@@ -11945,7 +12033,7 @@ function configureVideoEl(vid, opts) {
 // phone's storage, even while the app is closed. A video that is
 // already on the phone plays from there first — instant, no network —
 // and the normal cloud URLs stay as fallbacks if that file is gone.
-const RF_PREFETCH = { map: new Map(), plugin: null, loaded: false, lastKickKey: '', lastKickAt: 0 };
+const RF_PREFETCH = { map: new Map(), failed: new Set(), plugin: null, loaded: false, lastKickKey: '', lastKickAt: 0 };
 const RF_PREFETCH_COUNT = 5;
 function rfPrefetchPlugin() {
   if (RF_PREFETCH.plugin) return RF_PREFETCH.plugin;
@@ -12045,18 +12133,25 @@ document.addEventListener('visibilitychange', () => {
 function videoSrcCandidates(v) {
   if (!v) return [];
   const out = [];
-  const raw = v.videoUrl || '';
+  const push = (u) => {
+    if (!u || typeof u !== 'string') return;
+    const s = u.trim();
+    if (s && out.indexOf(s) === -1) out.push(s);
+  };
+  const raw = typeof v.videoUrl === 'string' ? v.videoUrl.trim() : '';
   const cloud = playableVideoUrl(raw);
   const local = rfLocalVideoSrc(cloud) || rfLocalVideoSrc(raw);
-  if (local) out.push(local);
-  if (isCloudVideoUrl(cloud)) out.push(cloud);
-  if (typeof raw === 'string' && raw.indexOf('https://') === 0 && out.indexOf(raw) === -1) out.push(raw);
+  if (local && !RF_PREFETCH.failed.has(local)) push(local);
+  if (isCloudVideoUrl(cloud)) push(cloud);
+  cloudinaryVideoFallbackUrls(raw).forEach(push);
+  const rawHttps = raw.indexOf('http://res.cloudinary.com/') === 0 ? ('https://' + raw.slice(7)) : raw;
+  if (typeof rawHttps === 'string' && rawHttps.indexOf('https://') === 0) push(rawHttps);
   const blob = getBlobUrl(v);
-  if (blob && out.indexOf(blob) === -1) out.push(blob);
+  if (blob) push(blob);
   // A dead blob: URL from an earlier session can never play again, so
   // it is not a candidate. A local path may still resolve on this
   // device's own server, so it stays as the last resort.
-  if (raw && out.indexOf(raw) === -1 && raw.indexOf('blob:') !== 0) out.push(raw);
+  if (raw && raw.indexOf('blob:') !== 0) push(raw);
   return out;
 }
 function bestVideoSrc(v) {
@@ -12065,6 +12160,18 @@ function bestVideoSrc(v) {
 }
 function isLocalCapacitorMediaSrc(src) {
   return typeof src === 'string' && src.indexOf('_capacitor_file_') !== -1;
+}
+function isZeroDimCodecFailure(vid) {
+  return !!(vid && vid.readyState >= 2 && (vid.videoWidth === 0 || vid.videoHeight === 0));
+}
+function describeMediaError(vid, extraReason) {
+  if (extraReason) return String(extraReason);
+  const code = vid && vid.error ? vid.error.code : 0;
+  if (code === 1) return 'Playback aborted';
+  if (code === 2) return 'Network error loading video';
+  if (code === 3) return 'Video decode error';
+  if (code === 4) return 'Format or codec not supported';
+  return 'Video failed to load';
 }
 function clearLocalMediaWatchdog(vid) {
   if (vid && vid._rfLocalWatchTimer) {
@@ -12082,7 +12189,8 @@ function attachLocalMediaWatchdog(vid, onFallback) {
     const cur = (vid.getAttribute && vid.getAttribute('src')) || vid.currentSrc || '';
     if (!isLocalCapacitorMediaSrc(cur)) return;
     if (vid.readyState >= 2) return;
-    onFallback();
+    RF_PREFETCH.failed.add(cur);
+    onFallback('Cached local file timed out');
   };
   if (!vid._rfWatchListenersBound) {
     vid._rfWatchListenersBound = true;
@@ -12094,7 +12202,8 @@ function attachLocalMediaWatchdog(vid, onFallback) {
       const cur = (vid.getAttribute && vid.getAttribute('src')) || vid.currentSrc || '';
       if (isLocalCapacitorMediaSrc(cur) && vid.readyState < 2 && typeof vid._rfOnLocalFallback === 'function') {
         clearLocalMediaWatchdog(vid);
-        vid._rfOnLocalFallback();
+        RF_PREFETCH.failed.add(cur);
+        vid._rfOnLocalFallback('Cached local file stalled');
       }
     });
   }
@@ -12105,8 +12214,10 @@ function attachLocalMediaWatchdog(vid, onFallback) {
 // for the error handler to try.
 function setVideoSrcWithFallbacks(vid, v) {
   const cands = videoSrcCandidates(v);
+  vid._triedSrcs = new Set();
   vid._srcFallbacks = cands.slice(1);
   if (cands.length) {
+    vid._triedSrcs.add(cands[0]);
     vid.src = cands[0];
     return true;
   }
@@ -12114,10 +12225,32 @@ function setVideoSrcWithFallbacks(vid, v) {
 }
 // The current source failed: try the next one. Returns false when
 // every candidate is exhausted.
-function tryNextVideoSrc(vid) {
+function tryNextVideoSrc(vid, reason, postId) {
   clearLocalMediaWatchdog(vid);
-  const next = (vid._srcFallbacks || []).shift();
+  const failedCur = (vid && vid.getAttribute && vid.getAttribute('src')) || (vid && vid.currentSrc) || '';
+  if (!vid._triedSrcs) vid._triedSrcs = new Set();
+  if (failedCur) {
+    vid._triedSrcs.add(failedCur);
+    if (isLocalCapacitorMediaSrc(failedCur)) RF_PREFETCH.failed.add(failedCur);
+  }
+  let next = '';
+  while (vid._srcFallbacks && vid._srcFallbacks.length) {
+    const cand = vid._srcFallbacks.shift();
+    if (cand && !vid._triedSrcs.has(cand)) {
+      next = cand;
+      break;
+    }
+  }
+  console.warn('[ReelFlow Video Fallback]', {
+    feed: 'reels',
+    postId: postId || (vid && vid.dataset && vid.dataset.postId) || '',
+    failedSrc: failedCur,
+    reason: describeMediaError(vid, reason),
+    nextSrc: next || null,
+    remaining: (vid._srcFallbacks && vid._srcFallbacks.length) || 0
+  });
   if (!next) return false;
+  vid._triedSrcs.add(next);
   try { vid.src = next; vid.load(); } catch (_) {}
   return true;
 }
@@ -12297,35 +12430,66 @@ function fillSlide(slide, v, i) {
   // at mount time; a slide two away mounts with its poster only and
   // gets its source from ensureSrc() when it comes within one step.
   // Five videos decoding at once stalled low-end phones.
-  if (Math.abs(i - activeIdx) <= 1) {
-    setVideoSrcWithFallbacks(vid, v);
-    attachLocalMediaWatchdog(vid, () => {
-      if (tryNextVideoSrc(vid)) {
-        if (slide.classList.contains('is-active') && isFeedPageVisible()) vid.play().catch(()=>{});
+  vid.dataset.postId = String(v.id);
+  const showReelError = (reason) => {
+    setSlideLoading(slide, false);
+    vid.dataset.reelFailed = '1';
+    slide.classList.add('is-video-error');
+    const det = slide.querySelector('.reel-video-error-detail');
+    if (det) det.textContent = describeMediaError(vid, reason);
+  };
+  const clearReelError = () => {
+    delete vid.dataset.reelFailed;
+    slide.classList.remove('is-video-error');
+    const det = slide.querySelector('.reel-video-error-detail');
+    if (det) det.textContent = '';
+  };
+  const handleReelFailure = (reason) => {
+    setSlideLoading(slide, false);
+    if (tryNextVideoSrc(vid, reason, v.id)) {
+      clearReelError();
+      attachLocalMediaWatchdog(vid, (wdReason) => handleReelFailure(wdReason));
+      if (slide.classList.contains('is-active') && isFeedPageVisible() && !slide.dataset.manualPaused) {
+        vid.play().catch(()=>{});
       }
-    });
-  }
-
-  // A src the browser cannot load must not stay a silent black box:
-  // walk the fallback list (rendition → original URL → on-device
-  // file) and replay if this is the slide being watched. Only when
-  // every candidate fails is the poster left visible, with a warning.
-  vid.addEventListener('error', () => {
-    setSlideLoading(slide, false); // a failed src is not buffering
-    if (tryNextVideoSrc(vid)) {
-      if (slide.classList.contains('is-active') && isFeedPageVisible()) vid.play().catch(()=>{});
       return;
     }
-    console.warn('Video failed to load (poster left visible):', vid.getAttribute('src') || v.videoUrl);
-  });
+    showReelError(reason);
+  };
+  slide._handleReelFailure = handleReelFailure;
+  slide._clearReelError = clearReelError;
+
+  // Bind playback/error listeners before attaching src so no early error is missed.
+  vid.addEventListener('error', () => handleReelFailure());
 
   // Buffering state (onLoadStart / onLoad / onReadyForDisplay /
   // onBuffer equivalents): show the spinner while the video loads or
   // stalls mid-play, hide it the moment it can play. The video stays
   // paused until setActive() plays it — loading never starts playback.
-  vid.addEventListener('loadstart', () => setSlideLoading(slide, true));
-  vid.addEventListener('canplay', () => setSlideLoading(slide, false));
-  vid.addEventListener('playing', () => setSlideLoading(slide, false));
+  vid.addEventListener('loadstart', () => {
+    clearReelError();
+    setSlideLoading(slide, true);
+  });
+  const checkDecodedFrames = (stage) => {
+    if (isZeroDimCodecFailure(vid)) {
+      handleReelFailure('Unsupported video codec (0x0 at ' + stage + ')');
+      return false;
+    }
+    clearReelError();
+    return true;
+  };
+  vid.addEventListener('loadeddata', () => {
+    if (!checkDecodedFrames('loadeddata')) return;
+    applyVideoFraming();
+  });
+  vid.addEventListener('canplay', () => {
+    setSlideLoading(slide, false);
+    checkDecodedFrames('canplay');
+  });
+  vid.addEventListener('playing', () => {
+    setSlideLoading(slide, false);
+    checkDecodedFrames('playing');
+  });
   vid.addEventListener('waiting', () => setSlideLoading(slide, true));
 
   // Resize mode: enforce contain and center alignment for every video
@@ -12336,8 +12500,19 @@ function fillSlide(slide, v, i) {
     vid.style.objectPosition = 'center';
     if (vid.videoHeight > vid.videoWidth) vid.classList.add('is-portrait');
   };
-  vid.addEventListener('loadedmetadata', applyVideoFraming);
+  vid.addEventListener('loadedmetadata', () => {
+    applyVideoFraming();
+    if (isZeroDimCodecFailure(vid)) {
+      handleReelFailure('Unsupported video codec (0x0 metadata)');
+    }
+  });
   if (vid.readyState >= 1) applyVideoFraming(); // metadata already in
+
+  if (Math.abs(i - activeIdx) <= 1) {
+    setVideoSrcWithFallbacks(vid, v);
+    attachLocalMediaWatchdog(vid, (wdReason) => handleReelFailure(wdReason));
+    if (vid.error) handleReelFailure();
+  }
 
   vid.addEventListener('timeupdate', () => {
     if (scrubState && scrubState.vid === vid) return; // scrub owns the bar right now
@@ -12357,6 +12532,13 @@ function fillSlide(slide, v, i) {
   ring.className = 'video-loading-ring';
   spin.appendChild(ring);
   slide.appendChild(spin);
+  slide.insertAdjacentHTML('beforeend',
+    '<div class="reel-video-error"><div class="reel-video-error-card">'
+    + '<div class="reel-video-error-title">Video couldn&rsquo;t play</div>'
+    + '<div class="reel-video-error-detail"></div>'
+    + '<button class="reel-video-error-btn" type="button" onclick="retryReelVideo(event, this)">Retry</button>'
+    + '</div></div>'
+  );
   slide.insertAdjacentHTML('beforeend',
     '<div class="progress-bar-wrap"><div class="progress-track"><div class="progress-bar"></div></div><div class="progress-time">00:00 / 00:00</div></div>'
   );
@@ -12415,18 +12597,60 @@ function fillSlide(slide, v, i) {
   return slide;
 }
 
+function retryReelVideo(ev, btn) {
+  if (ev) ev.stopPropagation();
+  const slide = btn && btn.closest ? btn.closest('.video-slide') : null;
+  if (!slide) return;
+  const vid = slide.querySelector('video');
+  const vidObj = videos.find(x => String(x.id) === String(slide.dataset.id));
+  if (!vid || !vidObj) return;
+  if (typeof slide._clearReelError === 'function') slide._clearReelError();
+  delete slide.dataset.manualPaused;
+  setSlideLoading(slide, true);
+  if (setVideoSrcWithFallbacks(vid, vidObj)) {
+    vid.load();
+    attachLocalMediaWatchdog(vid, (wdReason) => {
+      if (typeof slide._handleReelFailure === 'function') slide._handleReelFailure(wdReason);
+    });
+    if (slide.classList.contains('is-active') && isFeedPageVisible()) {
+      vid.muted = !!window._muted;
+      vid.play().catch((err) => {
+        if (err && err.name === 'NotSupportedError' && typeof slide._handleReelFailure === 'function') {
+          slide._handleReelFailure('NotSupportedError: ' + (err.message || ''));
+        }
+      });
+    }
+  }
+}
+
 function doSingleTap(slide, vid) {
+  if (slide.classList.contains('is-video-error')) {
+    retryReelVideo(null, slide.querySelector('.reel-video-error-btn'));
+    return;
+  }
   const pi = slide.querySelector('.pause-icon');
   const ic = pi.querySelector('.material-symbols-rounded');
   clearTimeout(pi._t);
   midScrollPaused = false; // the user took manual control of playback
   if (vid.paused) {
+    delete slide.dataset.manualPaused;
     // Resume with the user's mute choice, never force the song back
     // on: a tap to play must not unmute a video that is meant silent.
     vid.muted = !!window._muted;
-    vid.play().catch(()=>{});
+    const p = vid.play();
+    if (p && p.catch) {
+      p.catch((err) => {
+        if (err && err.name === 'NotSupportedError' && typeof slide._handleReelFailure === 'function') {
+          slide._handleReelFailure('NotSupportedError: ' + (err.message || ''));
+        } else if (err && err.name !== 'AbortError') {
+          vid.muted = true;
+          vid.play().catch(()=>{});
+        }
+      });
+    }
     ic.textContent = 'play_arrow';
   } else {
+    slide.dataset.manualPaused = '1';
     vid.pause();
     ic.textContent = 'pause';
   }
@@ -13216,12 +13440,27 @@ async function toggleSave(id) {
 
 function toggleMute() {
   window._muted = !window._muted;
-  document.querySelectorAll('video').forEach(v => { v.muted = window._muted; });
+  const muted = !!window._muted;
+  // Only unmute the active video in the visible feed; keep all background,
+  // preloading, and Home feed videos muted until they are active.
+  document.querySelectorAll('video').forEach(v => { v.muted = true; });
+  if (!muted) {
+    if (typeof isFeedPageVisible === 'function' && isFeedPageVisible() && feedEl) {
+      const activeSlide = feedEl.querySelectorAll('.video-slide')[activeIdx];
+      const activeVid = activeSlide && activeSlide.querySelector('video');
+      if (activeVid) activeVid.muted = false;
+    } else if (typeof isHomeFeedPlaybackAllowed === 'function' && isHomeFeedPlaybackAllowed() && typeof currentHomeVideo !== 'undefined' && currentHomeVideo) {
+      currentHomeVideo.muted = false;
+    }
+  }
   const icon = document.getElementById('top-sound-icon');
-  if (icon) icon.textContent = window._muted ? 'volume_off' : 'volume_up';
+  if (icon) icon.textContent = muted ? 'volume_off' : 'volume_up';
   const mi = document.getElementById('more-mute-ic');
-  if (mi) mi.textContent = window._muted ? 'volume_off' : 'volume_up';
-  showToast(window._muted ? 'Sound Muted 🔇' : 'Sound On 🔊');
+  if (mi) mi.textContent = muted ? 'volume_off' : 'volume_up';
+  document.querySelectorAll('#home-feed .home-post-sound').forEach(b => {
+    b.innerHTML = lucideIcon(muted ? 'volume-x' : 'volume-2', 20);
+  });
+  showToast(muted ? 'Sound Muted 🔇' : 'Sound On 🔊');
 }
 
 // ═══════════════════════════════════════════════════════
@@ -18787,14 +19026,26 @@ function pauseAllFeedVideos() {
 function resumeActiveFeedVideo() {
   if (!isFeedPageVisible()) return; // not on the feed page
   const slides = feedEl.querySelectorAll('.video-slide');
+  if (!slides.length) return;
+  if (activeIdx < 0 || activeIdx >= slides.length) {
+    if (typeof syncVisibleReelSlide === 'function') syncVisibleReelSlide();
+    else setActive(0);
+    return;
+  }
   const slide = slides[activeIdx];
+  ensureSrc(slide);
   const vid = slide && slide.querySelector('video');
-  if (!vid) return;
+  if (!vid || slide.dataset.manualPaused || slide.classList.contains('is-video-error')) return;
   midScrollPaused = false; // playing again: no mid-scroll pause pending
   vid.muted = !!window._muted;
   const playPromise = vid.play();
   if (playPromise !== undefined) {
-    playPromise.catch(() => {
+    playPromise.catch((err) => {
+      if (err && err.name === 'AbortError') return;
+      if (err && err.name === 'NotSupportedError' && typeof slide._handleReelFailure === 'function') {
+        slide._handleReelFailure('NotSupportedError: ' + (err.message || ''));
+        return;
+      }
       vid.muted = true;
       vid.play().catch(()=>{});
     });
@@ -20002,7 +20253,7 @@ function homePostCardHTML(v, idx, homePos) {
   const poster = videoPosterFor(v) || '';
   const cachedAspect = homeMediaAspectCache[String(v.id)] || (v && v.width && v.height ? `${v.width} / ${v.height}` : '');
   const visualIdx = typeof homePos === 'number' ? homePos : idx;
-  const preloadMode = visualIdx < 2 ? 'auto' : 'metadata';
+  const preloadMode = visualIdx < 2 ? 'auto' : ((visualIdx < 5 || !poster) ? 'metadata' : 'none');
   const openProfAttr = ' onclick="event.stopPropagation();openOtherUserProfile(\'' + escapeHtml(String(v.user_id || '')) + '\',\'' + escapeHtml(String(username)) + '\')" style="cursor:pointer;"';
   return '<article class="home-post" data-home-post-id="' + escapeHtml(String(v.id)) + '">'
     + '<div class="home-post-head" data-author-uid="' + escapeHtml(String(v.user_id || '')) + '">'
@@ -20016,7 +20267,7 @@ function homePostCardHTML(v, idx, homePos) {
     + '<video data-post-id="' + escapeHtml(String(v.id)) + '" src="' + escapeHtml(src) + '" poster="' + escapeHtml(poster) + '" muted loop playsinline preload="' + preloadMode + '"></video>'
     + '<span class="home-video-spinner"><span class="home-spinner-ring"></span></span>'
     + '<span class="home-post-play">' + lucideIcon('play', 56, true) + '</span>'
-    + '<div class="home-video-error" style="display:none"><span>Video couldn&rsquo;t load.</span><button onclick="retryHomeVideo(event, this)">Retry</button></div>'
+    + '<div class="home-video-error" style="display:none"><span>Video couldn&rsquo;t load.</span><span class="home-video-error-detail"></span><button onclick="retryHomeVideo(event, this)">Retry</button></div>'
     + '<span class="home-post-duration"></span>'
     + '<button class="home-post-sound" onclick="toggleHomeSound(event, this)" title="Sound">' + lucideIcon(window._muted === false ? 'volume-2' : 'volume-x', 20) + '</button>'
     + '</div>'
@@ -20139,13 +20390,13 @@ function measureHomeVideoVisibility(vid, bounds) {
     const vidCenter = rect.top + rect.height / 2;
     const distFromCenter = Math.abs(vidCenter - bounds.centerY);
     const visOk = rect.height > bounds.viewH * 1.02
-      ? (viewFillRatio >= HOME_AUTOPLAY_MIN_RATIO && selfRatio >= 0.65)
+      ? (viewFillRatio >= HOME_AUTOPLAY_MIN_RATIO && selfRatio >= 0.45)
       : (selfRatio >= HOME_AUTOPLAY_MIN_RATIO);
-    const centerOk = distFromCenter <= bounds.viewH * 0.36 || selfRatio >= 0.85;
+    const centerOk = distFromCenter <= bounds.viewH * 0.36 || selfRatio >= 0.85 || viewFillRatio >= 0.72;
     const obsNotHidden = !obs || obs.isIntersecting !== false || selfRatio >= HOME_AUTOPLAY_MIN_RATIO;
     return {
       eligible: visOk && centerOk && obsNotHidden,
-      ratio: selfRatio,
+      ratio: Math.max(selfRatio, rect.height > bounds.viewH * 1.02 ? viewFillRatio : 0),
       distFromCenter
     };
   }
@@ -20181,6 +20432,7 @@ function evaluateHomeFeedPlayback() {
   let currentEntry = null;
   measured.forEach(item => {
     if (item.vid === currentHomeVideo) currentEntry = item;
+    if (item.vid.dataset && item.vid.dataset.homeFailed === '1') return;
     if (!item.m.eligible) return;
     const sc = scoreOf(item.m);
     if (sc > bestScore) {
@@ -20189,7 +20441,7 @@ function evaluateHomeFeedPlayback() {
     }
   });
 
-  if (currentEntry && currentEntry.m.eligible && best && best !== currentEntry.vid) {
+  if (currentEntry && currentEntry.m.eligible && !(currentEntry.vid.dataset && currentEntry.vid.dataset.homeFailed === '1') && best && best !== currentEntry.vid) {
     const curScore = scoreOf(currentEntry.m);
     if (bestScore <= curScore + 0.08) {
       best = currentEntry.vid;
@@ -20222,19 +20474,62 @@ function evaluateHomeFeedPlayback() {
   }
 
   currentHomeVideo = best;
+  const needsInitialLoad = (best.preload === 'none' && best.networkState === 0 && best.readyState === 0);
   best.preload = 'auto';
+  if (needsInitialLoad && best.getAttribute('src')) {
+    try { best.load(); } catch (_) {}
+  }
   best.muted = !!window._muted;
-  if (best.paused) {
+  const startBestHomePlay = () => {
+    if (!isHomeFeedPlaybackAllowed() || currentHomeVideo !== best || (best.dataset && best.dataset.homeManualPaused)) return;
+    if (best.dataset && best.dataset.homeFailed === '1') return;
+    if (best.error && typeof best._homeFailFallback === 'function') {
+      best._homeFailFallback();
+      return;
+    }
+    if (!best.paused) return;
     const playPromise = best.play();
     if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => { updateHomePlayIcon(best.parentElement); });
+      playPromise.catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        if (err && err.name === 'NotSupportedError' && typeof best._homeFailFallback === 'function') {
+          best._homeFailFallback('NotSupportedError: ' + (err.message || ''));
+          return;
+        }
+        if (!best.muted) {
+          best.muted = true;
+          const mp = best.play();
+          if (mp && typeof mp.catch === 'function') mp.catch(() => { updateHomePlayIcon(best.parentElement); });
+          const unlockHome = () => {
+            if (!window._muted && isHomeFeedPlaybackAllowed() && currentHomeVideo === best) {
+              best.muted = false;
+            }
+            ['click','touchstart','pointerdown','keydown'].forEach(evt => document.removeEventListener(evt, unlockHome));
+          };
+          ['click','touchstart','pointerdown','keydown'].forEach(evt => document.addEventListener(evt, unlockHome, { once: true, passive: true }));
+        } else {
+          updateHomePlayIcon(best.parentElement);
+        }
+      });
     }
+  };
+  startBestHomePlay();
+  if (best.readyState < 3 && !best._homeCanPlayRetryBound) {
+    best._homeCanPlayRetryBound = true;
+    best.addEventListener('canplay', () => {
+      best._homeCanPlayRetryBound = false;
+      startBestHomePlay();
+    }, { once: true });
   }
   updateHomePlayIcon(best.parentElement);
 
   const bIdx = allHomeVids.indexOf(best);
   if (bIdx >= 0 && bIdx + 1 < allHomeVids.length) {
     allHomeVids[bIdx + 1].preload = 'auto';
+  }
+  if (bIdx > 0) {
+    const prevVid = allHomeVids[bIdx - 1];
+    if (prevVid && prevVid.preload === 'none') prevVid.preload = 'metadata';
   }
 }
 
@@ -20290,18 +20585,30 @@ function homeMediaOf(el) {
   return null;
 }
 
-function showHomeVideoError(mediaEl) {
+function showHomeVideoError(mediaEl, detailMsg) {
   if (!mediaEl) return;
   const spinner = mediaEl.querySelector('.home-video-spinner');
   if (spinner) spinner.style.display = 'none';
+  const vid = mediaEl.querySelector('video');
+  if (vid) vid.dataset.homeFailed = '1';
   const err = mediaEl.querySelector('.home-video-error');
-  if (err) err.style.display = 'flex';
+  if (err) {
+    const det = err.querySelector('.home-video-error-detail');
+    if (det) det.textContent = detailMsg ? String(detailMsg) : '';
+    err.style.display = 'flex';
+  }
 }
 
 function hideHomeVideoError(mediaEl) {
   if (!mediaEl) return;
+  const vid = mediaEl.querySelector('video');
+  if (vid) delete vid.dataset.homeFailed;
   const err = mediaEl.querySelector('.home-video-error');
-  if (err) err.style.display = 'none';
+  if (err) {
+    const det = err.querySelector('.home-video-error-detail');
+    if (det) det.textContent = '';
+    err.style.display = 'none';
+  }
 }
 
 function retryHomeVideo(ev, btn) {
@@ -20311,22 +20618,44 @@ function retryHomeVideo(ev, btn) {
   const vid = media.querySelector('video');
   if (!vid) return;
   hideHomeVideoError(media);
+  vid._triedHomeSrcs = new Set();
   const spinner = media.querySelector('.home-video-spinner');
   if (spinner) spinner.style.display = 'flex';
   const postId = vid.getAttribute('data-post-id') || '';
   const v = postId ? videos.find(x => String(x.id) === String(postId)) : null;
   const cands = v ? videoSrcCandidates(v) : [];
-  vid.src = cands.length ? cands[0] : (vid.getAttribute('src') || '');
+  const firstSrc = cands.length ? cands[0] : (vid.getAttribute('src') || '');
+  if (firstSrc) vid._triedHomeSrcs.add(firstSrc);
+  vid.preload = 'auto';
+  vid.src = firstSrc;
   vid.load();
-  vid.play().catch(() => {});
+  vid.play().catch((err) => {
+    if (err && err.name === 'NotSupportedError' && typeof vid._homeFailFallback === 'function') {
+      vid._homeFailFallback('NotSupportedError: ' + (err.message || ''));
+    }
+  });
 }
 
-function tryNextHomeVideoSrc(vid, v) {
+function tryNextHomeVideoSrc(vid, v, reason, feedLabel) {
+  clearLocalMediaWatchdog(vid);
   const cands = videoSrcCandidates(v);
-  const cur = vid.getAttribute('src') || '';
-  const idx = cands.indexOf(cur);
-  const next = idx >= 0 ? cands[idx + 1] : cands[0];
-  if (next && next !== cur) {
+  const cur = (vid && vid.getAttribute && vid.getAttribute('src')) || (vid && vid.currentSrc) || '';
+  if (!vid._triedHomeSrcs) vid._triedHomeSrcs = new Set();
+  if (cur) {
+    vid._triedHomeSrcs.add(cur);
+    if (isLocalCapacitorMediaSrc(cur)) RF_PREFETCH.failed.add(cur);
+  }
+  const next = cands.find(c => c && !vid._triedHomeSrcs.has(c)) || '';
+  console.warn('[ReelFlow Video Fallback]', {
+    feed: feedLabel || 'home',
+    postId: (v && v.id) || (vid && vid.getAttribute && vid.getAttribute('data-post-id')) || '',
+    failedSrc: cur,
+    reason: describeMediaError(vid, reason),
+    nextSrc: next || null
+  });
+  if (next) {
+    vid._triedHomeSrcs.add(next);
+    vid.preload = 'auto';
     vid.src = next;
     vid.load();
     return true;
@@ -20407,12 +20736,27 @@ function setupHomeVideo(mediaEl) {
     }, 2000);
   };
   if (vid.videoWidth && vid.videoHeight) applyVideoAspect();
+  const checkHomeVideoDimensions = (stage) => {
+    if (isZeroDimCodecFailure(vid)) {
+      handleHomeSrcFallback('Unsupported video codec (0x0 at ' + stage + ')');
+      return false;
+    }
+    if (vid.videoWidth && vid.videoHeight) {
+      hideHomeVideoError(mediaEl);
+    }
+    return true;
+  };
   vid.addEventListener('loadedmetadata', () => {
     applyVideoAspect();
     mediaEl.classList.remove('is-loading');
+    if (isZeroDimCodecFailure(vid)) {
+      handleHomeSrcFallback('Unsupported video codec (0x0 metadata)');
+      return;
+    }
     if (pendingDurReveal && !vid.paused) showHomeDurationBadge();
   });
   vid.addEventListener('loadeddata', () => {
+    if (!checkHomeVideoDimensions('loadeddata')) return;
     applyVideoAspect();
     mediaEl.classList.remove('is-loading');
   });
@@ -20422,10 +20766,12 @@ function setupHomeVideo(mediaEl) {
   });
   // First frame ready: hide the spinner and shimmer.
   vid.addEventListener('canplay', () => {
+    if (!checkHomeVideoDimensions('canplay')) return;
     applyVideoAspect();
     setSpinner(false);
   });
   vid.addEventListener('playing', () => {
+    if (!checkHomeVideoDimensions('playing')) return;
     applyVideoAspect();
     setSpinner(false);
     updateHomePlayIcon(mediaEl);
@@ -20462,21 +20808,19 @@ function setupHomeVideo(mediaEl) {
   else if (vid.readyState >= 1) mediaEl.classList.remove('is-loading');
   if (!vid.paused) showHomeDurationBadge();
   updateHomePlayIcon(mediaEl);
-  const handleHomeSrcFallback = () => {
+  const handleHomeSrcFallback = (reason) => {
     mediaEl.classList.remove('is-loading');
-    if (v && tryNextHomeVideoSrc(vid, v)) {
+    if (v && tryNextHomeVideoSrc(vid, v, reason, 'home')) {
+      attachLocalMediaWatchdog(vid, (wdReason) => handleHomeSrcFallback(wdReason));
       if (!vid.paused || currentHomeVideo === vid) vid.play().catch(() => {});
       return;
     }
-    showHomeVideoError(mediaEl);
+    showHomeVideoError(mediaEl, describeMediaError(vid, reason));
   };
-  vid.addEventListener('error', handleHomeSrcFallback);
+  vid._homeFailFallback = handleHomeSrcFallback;
+  vid.addEventListener('error', () => handleHomeSrcFallback());
   if (vid.error) handleHomeSrcFallback();
-  attachLocalMediaWatchdog(vid, () => {
-    if (v && tryNextHomeVideoSrc(vid, v)) {
-      if (!vid.paused || currentHomeVideo === vid) vid.play().catch(() => {});
-    }
-  });
+  attachLocalMediaWatchdog(vid, (wdReason) => handleHomeSrcFallback(wdReason));
   setTimeout(() => mediaEl.classList.remove('is-loading'), 2500);
   const obs = ensureHomeVideoObserver();
   if (obs) obs.observe(vid);
@@ -20519,6 +20863,10 @@ function toggleHomeSound(ev, btn) {
   document.querySelectorAll('#home-feed .home-post-sound').forEach(b => {
     b.innerHTML = lucideIcon(muted ? 'volume-x' : 'volume-2', 20);
   });
+  const topIcon = document.getElementById('top-sound-icon');
+  if (topIcon) topIcon.textContent = muted ? 'volume_off' : 'volume_up';
+  const moreIcon = document.getElementById('more-mute-ic');
+  if (moreIcon) moreIcon.textContent = muted ? 'volume_off' : 'volume_up';
   const activeVid = (currentHomeVideo && !currentHomeVideo.paused) ? currentHomeVideo : vid;
   document.querySelectorAll('#home-feed video').forEach(other => {
     other.muted = (other === activeVid) ? muted : true;
@@ -20646,6 +20994,11 @@ function homeTheatreSlideHTML(v, slideIdx) {
     + '<div class="ht-stage">'
     + '<video loop playsinline preload="none" onclick="toggleHomeTheatreVideo(this)"></video>'
     + '<span class="ht-play"><svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"/></svg></span>'
+    + '<div class="ht-video-error"><div class="reel-video-error-card">'
+    + '<div class="reel-video-error-title">Video couldn&rsquo;t play</div>'
+    + '<div class="reel-video-error-detail"></div>'
+    + '<button class="reel-video-error-btn" type="button" onclick="retryHomeTheatreVideo(event, this)">Retry</button>'
+    + '</div></div>'
     + '<div class="ht-actions">'
     + '<div class="ht-act-wrap">'
     + '<button class="ht-act' + (v.liked ? ' liked' : '') + '" data-ht-action="like" onclick="toggleHomeTheatreLike(\'' + pid + '\')" title="Like" aria-label="Like">' + lucideIcon('heart', 26) + '</button>'
@@ -20678,11 +21031,47 @@ function homeTheatreSlideHTML(v, slideIdx) {
     + '</div>';
 }
 
+function retryHomeTheatreVideo(ev, btn) {
+  if (ev) ev.stopPropagation();
+  const slide = btn && btn.closest ? btn.closest('.ht-slide') : homeTheatreActiveSlide();
+  if (!slide) return;
+  const idx = Number(slide.dataset.htIdx);
+  const v = homeTheatrePosts[idx];
+  const ht = slide.querySelector('video');
+  if (!ht || !v) return;
+  slide.classList.remove('is-video-error');
+  delete ht.dataset.htManualPaused;
+  ht._triedHomeSrcs = new Set();
+  const cands = videoSrcCandidates(v);
+  const first = cands[0] || '';
+  if (first) {
+    ht._triedHomeSrcs.add(first);
+    ht.dataset.htSrcSet = first;
+    ht.src = first;
+    ht.load();
+    if (idx === homeTheatreActiveIdx) ht.play().catch(() => {});
+  }
+}
+
 function setupHomeTheatreSlideVideo(slide, v) {
   if (!slide || !v) return;
   const ht = slide.querySelector('video');
   if (!ht || ht.dataset.htSetup) return;
   ht.dataset.htSetup = '1';
+  const handleHtFailure = (reason) => {
+    const postIdx = Number(slide.dataset.htIdx);
+    const postObj = homeTheatrePosts[postIdx] || v;
+    if (postObj && ht.dataset.htSrcSet && tryNextHomeVideoSrc(ht, postObj, reason, 'home-theatre')) {
+      slide.classList.remove('is-video-error');
+      attachLocalMediaWatchdog(ht, (wdReason) => handleHtFailure(wdReason));
+      if (postIdx === homeTheatreActiveIdx && !ht.dataset.htManualPaused) ht.play().catch(() => {});
+      return;
+    }
+    slide.classList.add('is-video-error');
+    const det = slide.querySelector('.reel-video-error-detail');
+    if (det) det.textContent = describeMediaError(ht, reason);
+  };
+  slide._handleHtFailure = handleHtFailure;
   ht.addEventListener('timeupdate', () => updateHomeTheatreTimeForSlide(slide));
   ht.addEventListener('loadedmetadata', () => {
     if (ht.dataset.htPendingZero === '1' && ht.currentTime > 0) {
@@ -20690,6 +21079,15 @@ function setupHomeTheatreSlideVideo(slide, v) {
     }
     delete ht.dataset.htPendingZero;
     updateHomeTheatreTimeForSlide(slide);
+    if (isZeroDimCodecFailure(ht)) handleHtFailure('Unsupported video codec (0x0 metadata)');
+  });
+  ht.addEventListener('loadeddata', () => {
+    if (isZeroDimCodecFailure(ht)) handleHtFailure('Unsupported video codec (0x0 loadeddata)');
+    else slide.classList.remove('is-video-error');
+  });
+  ht.addEventListener('canplay', () => {
+    if (isZeroDimCodecFailure(ht)) handleHtFailure('Unsupported video codec (0x0 canplay)');
+    else slide.classList.remove('is-video-error');
   });
   ht.addEventListener('play', () => {
     const scroller = homeTheatreScroller();
@@ -20706,13 +21104,7 @@ function setupHomeTheatreSlideVideo(slide, v) {
     updateHomeTheatrePlayIconForSlide(slide);
   });
   ht.addEventListener('pause', () => updateHomeTheatrePlayIconForSlide(slide));
-  ht.addEventListener('error', () => {
-    const postIdx = Number(slide.dataset.htIdx);
-    const postObj = homeTheatrePosts[postIdx];
-    if (postObj && ht.dataset.htSrcSet && tryNextHomeVideoSrc(ht, postObj)) {
-      if (postIdx === homeTheatreActiveIdx) ht.play().catch(() => {});
-    }
-  });
+  ht.addEventListener('error', () => handleHtFailure());
 }
 
 function mountHomeTheatreSlideVideo(idx, isActive) {
@@ -20730,13 +21122,12 @@ function mountHomeTheatreSlideVideo(idx, isActive) {
   if (poster && ht.getAttribute('poster') !== poster) ht.poster = poster;
   ht.preload = isActive ? 'auto' : 'metadata';
   if (src && ht.dataset.htSrcSet !== src) {
+    ht._triedHomeSrcs = new Set([src]);
     ht.dataset.htSrcSet = src;
     ht.src = src;
     ht.load();
-    attachLocalMediaWatchdog(ht, () => {
-      if (tryNextHomeVideoSrc(ht, v)) {
-        if (idx === homeTheatreActiveIdx) ht.play().catch(() => {});
-      }
+    attachLocalMediaWatchdog(ht, (wdReason) => {
+      if (typeof slide._handleHtFailure === 'function') slide._handleHtFailure(wdReason);
     });
   }
   return ht;
@@ -21432,10 +21823,52 @@ function setupHomeHeaderScroll() {
 let feedTopbarLastScroll = 0;
 let feedTopbarHidden = false;
 let feedTopbarScrollAttached = false;
+let feedScrollSettleTimer = null;
 
 function showFeedTopbar() {
   const topbar = document.getElementById('topbar');
   if (topbar && feedTopbarHidden) { topbar.classList.remove('topbar-hidden'); feedTopbarHidden = false; }
+}
+
+function syncVisibleReelSlide() {
+  if (!isFeedPageVisible() || !feedEl) return;
+  const slides = feedEl.querySelectorAll('.video-slide');
+  if (!slides.length) return;
+  const feedRect = typeof feedEl.getBoundingClientRect === 'function' ? feedEl.getBoundingClientRect() : null;
+  let bestIdx = -1;
+  if (feedRect && feedRect.height > 0) {
+    let bestOverlap = 0;
+    slides.forEach((s, i) => {
+      const r = s.getBoundingClientRect();
+      const overlap = Math.max(0, Math.min(r.bottom, feedRect.bottom) - Math.max(r.top, feedRect.top));
+      if (overlap > bestOverlap) {
+        bestOverlap = overlap;
+        bestIdx = i;
+      }
+    });
+  }
+  if (bestIdx < 0) {
+    const h = feedEl.clientHeight || window.innerHeight || 1;
+    bestIdx = Math.max(0, Math.min(slides.length - 1, Math.round((feedEl.scrollTop || 0) / h)));
+  }
+  if (bestIdx !== activeIdx) {
+    setActive(bestIdx);
+  } else {
+    const s = slides[bestIdx];
+    const vid = s && s.querySelector('video');
+    if (vid && vid.paused && !s.dataset.manualPaused && !s.classList.contains('is-video-error')) {
+      midScrollPaused = false;
+      vid.muted = !!window._muted;
+      vid.play().catch((err) => {
+        if (err && err.name === 'NotSupportedError' && typeof s._handleReelFailure === 'function') {
+          s._handleReelFailure('NotSupportedError: ' + (err.message || ''));
+        } else if (err && err.name !== 'AbortError') {
+          vid.muted = true;
+          vid.play().catch(() => {});
+        }
+      });
+    }
+  }
 }
 
 function onFeedScroll() {
@@ -21452,6 +21885,8 @@ function onFeedScroll() {
     topbar.classList.remove('topbar-hidden'); feedTopbarHidden = false;
   }
   feedTopbarLastScroll = st;
+  clearTimeout(feedScrollSettleTimer);
+  feedScrollSettleTimer = setTimeout(syncVisibleReelSlide, 110);
 }
 
 function setupFeedTopbarScroll() {
@@ -21642,22 +22077,23 @@ function togglePlayPauseActive() {
 //  VIDEO PLAYBACK SYNC
 // ═══════════════════════════════════════════════════════
 function ensureSrc(s) {
+  if (!s) return;
   const vid = s.querySelector('video');
   const vidId = s.dataset.id;
-  const vidObj = videos.find(x => x.id === vidId);
+  const vidObj = videos.find(x => x && String(x.id) === String(vidId));
   if (vid && !vid.getAttribute('poster') && vidObj) {
     const p = videoPosterFor(vidObj);
     if (p) vid.poster = p;
   }
   if (vid) {
     vid.preload = 'auto';
-    if (!vid.getAttribute('src')) {
+    const needsRecovery = !vid.getAttribute('src') || !!vid.error || vid.dataset.reelFailed === '1';
+    if (needsRecovery && vidObj) {
+      if (typeof s._clearReelError === 'function') s._clearReelError();
       if (setVideoSrcWithFallbacks(vid, vidObj)) {
         vid.load();
-        attachLocalMediaWatchdog(vid, () => {
-          if (tryNextVideoSrc(vid)) {
-            if (s.classList.contains('is-active') && isFeedPageVisible()) vid.play().catch(()=>{});
-          }
+        attachLocalMediaWatchdog(vid, (wdReason) => {
+          if (typeof s._handleReelFailure === 'function') s._handleReelFailure(wdReason);
         });
       }
     }
@@ -21684,10 +22120,14 @@ function setActive(idx) {
     if (midScrollPaused && isFeedPageVisible()) {
       const s = slides[idx];
       const vid = s && s.querySelector('video');
-      if (vid && vid.paused) {
+      if (vid && vid.paused && !s.dataset.manualPaused && !s.classList.contains('is-video-error')) {
         ensureSrc(s);
         vid.muted = !!window._muted;
-        vid.play().catch(()=>{});
+        vid.play().catch((err) => {
+          if (err && err.name === 'NotSupportedError' && typeof s._handleReelFailure === 'function') {
+            s._handleReelFailure('NotSupportedError: ' + (err.message || ''));
+          }
+        });
       }
       midScrollPaused = false;
     }
@@ -21715,10 +22155,11 @@ function setActive(idx) {
   // Pause non-active slides immediately first, then start the active slide before neighbor preloads
   slides.forEach((s, i) => {
     if (i === idx) return;
-    const vid = s.querySelector('video');
-    if (!vid) return;
     s.classList.remove('is-active');
     s.classList.remove('scrubbing');
+    delete s.dataset.manualPaused;
+    const vid = s.querySelector('video');
+    if (!vid) return;
     vid.pause();
     vid.muted = true;
     vid.autoplay = false;
@@ -21730,6 +22171,7 @@ function setActive(idx) {
   const activeSlide = slides[idx];
   const activeVid = activeSlide ? activeSlide.querySelector('video') : null;
   if (activeSlide && activeVid) {
+    delete activeSlide.dataset.manualPaused;
     ensureSrc(activeSlide);
     activeSlide.classList.add('is-active');
     const pi = activeSlide.querySelector('.pause-icon');
@@ -21741,17 +22183,25 @@ function setActive(idx) {
     } else {
       activeVid.muted = !!window._muted;
       const startActivePlay = () => {
-        if (!isFeedPageVisible() || activeIdx !== idx) return;
+        if (!isFeedPageVisible() || activeIdx !== idx || activeSlide.dataset.manualPaused || activeSlide.classList.contains('is-video-error')) return;
+        if (activeVid.error && typeof activeSlide._handleReelFailure === 'function') {
+          activeSlide._handleReelFailure();
+          return;
+        }
         const playPromise = activeVid.play();
         if (playPromise !== undefined) {
           playPromise.catch((err) => {
             if (err && err.name === 'AbortError') return;
+            if (err && err.name === 'NotSupportedError' && typeof activeSlide._handleReelFailure === 'function') {
+              activeSlide._handleReelFailure('NotSupportedError: ' + (err.message || ''));
+              return;
+            }
             activeVid.muted = true;
             activeVid.play().catch(()=>{});
             const unlock = () => {
-              if (window._muted) return;
-              activeVid.muted = false;
-              window._muted = false;
+              if (!window._muted && isFeedPageVisible() && activeIdx === idx) {
+                activeVid.muted = false;
+              }
               ['click','touchstart','pointerdown','keydown'].forEach(evt => document.removeEventListener(evt, unlock));
             };
             ['click','touchstart','pointerdown','keydown'].forEach(evt => document.addEventListener(evt, unlock, { once: true, passive: true }));
@@ -21759,8 +22209,12 @@ function setActive(idx) {
         }
       };
       startActivePlay();
-      if (activeVid.readyState < 3) {
-        activeVid.addEventListener('canplay', startActivePlay, { once: true });
+      if (activeVid.readyState < 3 && !activeVid._reelCanPlayBound) {
+        activeVid._reelCanPlayBound = true;
+        activeVid.addEventListener('canplay', () => {
+          activeVid._reelCanPlayBound = false;
+          startActivePlay();
+        }, { once: true });
       }
     }
     updateMediaSession(videos[idx]);
