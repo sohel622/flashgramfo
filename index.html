@@ -1141,26 +1141,6 @@
        always the same color. */
     .nav-item.active { color: var(--accent); }
     .nav-item.active .material-symbols-rounded { color: var(--accent); }
-    #nav-profile .nav-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1.5px solid transparent;
-      transition: color .2s ease, border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
-    }
-    body.profile-active #nav-profile.active {
-      color: var(--profile-nav-color, #FFFFFF);
-    }
-    body.profile-active #nav-profile.active .nav-icon {
-      color: var(--profile-nav-color, #FFFFFF);
-      border-color: var(--profile-nav-color, #FFFFFF);
-      background: rgba(255, 255, 255, 0.08);
-      background: color-mix(in srgb, var(--profile-nav-color, #FFFFFF) 14%, transparent);
-      box-shadow: 0 0 10px color-mix(in srgb, var(--profile-nav-color, #FFFFFF) 28%, transparent);
-    }
-    body.profile-active #nav-profile.active .nav-icon svg {
-      color: var(--profile-nav-color, #FFFFFF);
-    }
     /* Light bottom nav while the white Home page is showing. */
     body.home-light #bottomnav {
       background: rgba(255,255,255,0.97);
@@ -1208,47 +1188,54 @@
        - 3-column video gallery grid with proper alignment & views/likes
     ═══════════════════════════════════════════════════════ */
     #page-profile {
-      background: #000;
+      background: var(--profile-theme-bg, #000000);
       padding-bottom: calc(75px + env(safe-area-inset-bottom, 0px));
       min-height: 100vh;
+      transition: background .25s ease;
     }
-    #page-profile.active .profile-topbar-title {
-      color: var(--profile-accent, #FFFFFF);
-      transition: color .25s ease;
+    #page-profile .profile-tabs {
+      background: rgba(0, 0, 0, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
-    #page-profile.active .profile-topbar-icon {
-      color: var(--profile-accent, #FFFFFF);
-      border: 1px solid var(--profile-accent, #FFFFFF);
-      border-color: color-mix(in srgb, var(--profile-accent, #FFFFFF) 42%, transparent);
-      background: color-mix(in srgb, var(--profile-accent, #FFFFFF) 12%, transparent);
-      transition: color .25s ease, border-color .25s ease, background .25s ease;
+    #page-profile .video-grid {
+      background: transparent;
     }
-    #page-profile.active .auth-status-chip {
-      border-color: color-mix(in srgb, var(--profile-accent, #FFFFFF) 35%, transparent);
-      transition: border-color .25s ease, background .15s, transform .12s;
+    /* Neutral dark-ink contrast ONLY when the profile theme background itself is very light */
+    #page-profile.profile-color-light .profile-topbar-title,
+    #page-profile.profile-color-light .profile-hero-name,
+    #page-profile.profile-color-light .profile-stat-num,
+    #page-profile.profile-color-light .profile-empty-title {
+      color: #111111;
     }
-    #page-profile.active .profile-hero-avatar-wrap {
-      border: 2px solid var(--profile-accent, #FFFFFF);
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--profile-accent, #FFFFFF) 26%, rgba(0,0,0,0.45));
-      transition: transform .15s, border-color .25s ease, box-shadow .25s ease;
+    #page-profile.profile-color-light .profile-hero-handle,
+    #page-profile.profile-color-light .profile-stat-label,
+    #page-profile.profile-color-light .profile-empty-sub {
+      color: rgba(0, 0, 0, 0.62);
     }
-    #page-profile.active .profile-stat-num {
-      color: var(--profile-accent, #FFFFFF);
-      transition: color .25s ease;
+    #page-profile.profile-color-light .profile-bio {
+      color: rgba(0, 0, 0, 0.85);
     }
-    #page-profile.active .profile-btn-edit-main {
-      color: var(--profile-accent, #FFFFFF);
-      border-color: var(--profile-accent, #FFFFFF);
-      border-color: color-mix(in srgb, var(--profile-accent, #FFFFFF) 55%, transparent);
-      background: color-mix(in srgb, var(--profile-accent, #FFFFFF) 12%, transparent);
-      transition: color .25s ease, border-color .25s ease, background .25s ease, transform .12s;
+    #page-profile.profile-color-light .profile-topbar-icon,
+    #page-profile.profile-color-light .auth-status-chip,
+    #page-profile.profile-color-light .profile-btn-edit-main {
+      color: #111111;
+      background: rgba(0, 0, 0, 0.08);
+      border-color: rgba(0, 0, 0, 0.16);
     }
-    #page-profile.active .profile-tab.active {
-      border-bottom-color: var(--profile-accent, #FFFFFF);
-      color: var(--profile-accent, #FFFFFF);
+    #page-profile.profile-color-light .profile-hero-avatar-wrap {
+      border-color: rgba(0, 0, 0, 0.18);
     }
-    #page-profile.active .profile-tab.active .material-symbols-rounded {
-      color: var(--profile-accent, #FFFFFF);
+    #page-profile.profile-color-light .profile-tabs {
+      background: rgba(255, 255, 255, 0.22);
+      border-bottom-color: rgba(0, 0, 0, 0.12);
+    }
+    #page-profile.profile-color-light .profile-tab {
+      color: rgba(0, 0, 0, 0.48);
+    }
+    #page-profile.profile-color-light .profile-tab.active {
+      color: #111111;
+      border-bottom-color: #111111;
     }
     .profile-header {
       padding: calc(env(safe-area-inset-top, 0px) + 16px) max(20px, env(safe-area-inset-right, 0px)) 16px max(20px, env(safe-area-inset-left, 0px));
@@ -6608,7 +6595,7 @@ let profile = {
   role: 'user',
   is_verified: false,
   creator_type: null,
-  profile_color: '#FFFFFF',
+  profile_color: '#000000',
   bio: '',
   avatar_url: null,
   following: 0,
@@ -6911,7 +6898,8 @@ function saveProfileLocalCache() {
       is_verified: profile.is_verified === true,
       creator_type: typeof normalizeCreatorType === 'function' ? normalizeCreatorType(profile.creator_type) : (profile.creator_type || null),
       role: profile.role || 'user',
-      profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(profile.profile_color) : '#FFFFFF',
+      profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(profile.profile_color) : '#000000',
+      profile_color_bg_v: 2,
       updated_at: profile.updated_at || null,
       stats: {
         posts: typeof profileStats !== 'undefined' ? profileStats.posts : null,
@@ -6945,10 +6933,12 @@ function hydrateProfileFromLocalCache() {
       profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(cached.creator_type) : (cached.creator_type || null);
     }
     if (cached.role) profile.role = cached.role;
-    if (cached.profile_color) {
+    if (cached.profile_color && (cached.profile_color_bg_v === 2 || String(cached.profile_color).trim().toUpperCase() !== '#FFFFFF')) {
       profile.profile_color = typeof normalizeProfileColor === 'function' ? normalizeProfileColor(cached.profile_color) : cached.profile_color;
     } else if (cached.id && typeof getCachedUserProfileColor === 'function') {
       profile.profile_color = getCachedUserProfileColor(cached.id);
+    } else {
+      profile.profile_color = typeof DEFAULT_PROFILE_COLOR !== 'undefined' ? DEFAULT_PROFILE_COLOR : '#000000';
     }
     if (cached.updated_at) profile.updated_at = cached.updated_at;
     if (cached.id && typeof cacheVerified === 'function') {
@@ -8151,6 +8141,7 @@ async function loadUserProfileFromSupabase(userId) {
         if (profile.username_updated_at) await dbPut('profile', { key: 'username_updated_at', val: profile.username_updated_at });
         if (profile.bio_updated_at) await dbPut('profile', { key: 'bio_updated_at', val: profile.bio_updated_at });
         await dbPut('profile', { key: 'profile_color', val: profile.profile_color });
+        await dbPut('profile', { key: 'profile_color_bg_v', val: 2 });
         await dbPut('profile', { key: 'role', val: profile.role });
         await dbPut('profile', { key: 'profile_edit_count', val: profile.profile_edit_count });
         if (profile.cycle_started_at) await dbPut('profile', { key: 'cycle_started_at', val: profile.cycle_started_at });
@@ -8559,19 +8550,90 @@ async function tryNativeGoogleSignIn() {
   }
   return false;
 }
+function isFedCmAllowedInDocument() {
+  try {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    if (policy && typeof policy.allowsFeature === 'function') {
+      return !!policy.allowsFeature('identity-credentials-get');
+    }
+    return window.self === window.top;
+  } catch (_) {
+    return false;
+  }
+}
+function handleGisPromptNotification(notification, finish) {
+  try {
+    if (!notification || typeof notification !== 'object') {
+      finish('unavailable');
+      return;
+    }
+    const callBool = (fn) => {
+      try { return typeof fn === 'function' ? !!fn.call(notification) : false; } catch (_) { return false; }
+    };
+    const callStr = (fn) => {
+      try { return typeof fn === 'function' ? String(fn.call(notification) || '') : ''; } catch (_) { return ''; }
+    };
+    const momentType = callStr(notification.getMomentType);
+    const isDismissed =
+      callBool(notification.isDismissedMoment) ||
+      callBool(notification.isDismissed) ||
+      momentType === 'dismissed';
+    if (isDismissed) {
+      const dismissedReason = callStr(notification.getDismissedReason);
+      // When a credential is returned, let the initialize callback handle sign-in.
+      if (dismissedReason !== 'credential_returned') {
+        finish('cancelled');
+      }
+      return;
+    }
+    if (callBool(notification.isNotDisplayed)) {
+      finish('unavailable');
+      return;
+    }
+    const isSkipped =
+      callBool(notification.isSkippedMoment) ||
+      callBool(notification.isSkipped) ||
+      momentType === 'skipped';
+    if (isSkipped) {
+      const skippedReason = callStr(notification.getSkippedReason);
+      if (skippedReason === 'user_cancel' || skippedReason === 'tap_outside') {
+        finish('cancelled');
+      } else {
+        finish('unavailable');
+      }
+    }
+  } catch (err) {
+    console.warn('Google prompt notification handling failed:', err);
+    finish('unavailable');
+  }
+}
 // The genuine Google account chooser as an in-app popup (Google
 // Identity Services One Tap). Returns 'signed-in' when the user
 // picked an account and the token was exchanged, 'cancelled' when
 // the user dismissed the chooser (do NOT redirect then), and
 // 'unavailable' when the chooser could not be shown at all (the
-// caller falls back to the redirect flow).
+// caller falls back to the redirect/OAuth flow).
 async function signInWithGooglePopup() {
   if (!GOOGLE_CLIENT_ID) return 'unavailable';
+  const isIframe = typeof window !== 'undefined' && window.self !== window.top;
+  const fedCmAllowed = isFedCmAllowedInDocument();
+  // Inside cross-origin iframes without identity-credentials-get permission
+  // (e.g. preview frames), skip GIS One Tap so FedCM does not reject with
+  // NotAllowedError and let the caller open the OAuth popup cleanly.
+  if (isIframe && !fedCmAllowed) return 'unavailable';
   const ok = await loadGoogleGis();
-  if (!ok) return 'unavailable';
+  if (!ok || !(window.google && window.google.accounts && window.google.accounts.id)) return 'unavailable';
   return new Promise((resolve) => {
     let done = false;
-    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    let timeoutId = null;
+    const finish = (v) => {
+      if (!done) {
+        done = true;
+        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        resolve(v);
+      }
+    };
     try {
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
@@ -8584,20 +8646,14 @@ async function signInWithGooglePopup() {
           }
         },
         auto_select: false,
-        cancel_on_tap_outside: true
+        cancel_on_tap_outside: true,
+        use_fedcm_for_prompt: fedCmAllowed
       });
       window.google.accounts.id.prompt((notification) => {
-        if (notification.isDismissed()) {
-          // The user closed the chooser on purpose — do not redirect.
-          finish('cancelled');
-        } else if (notification.isNotDisplayed() || notification.isSkipped()) {
-          // No account to show, or the WebView blocked the popup.
-          finish('unavailable');
-        }
-        // isDisplayed() → the chooser is showing; wait for the pick.
+        handleGisPromptNotification(notification, finish);
       });
       // Safety net: if the chooser never appears, do not hang.
-      setTimeout(() => finish('unavailable'), 30000);
+      timeoutId = setTimeout(() => finish('unavailable'), 30000);
     } catch (err) {
       console.error('Google popup sign-in failed:', err);
       finish('unavailable');
@@ -11482,10 +11538,13 @@ async function handleSignOut() {
   profile.is_verified = false;
   profile.creator_type = null;
   profile.role = 'user';
-  profile.profile_color = typeof DEFAULT_PROFILE_COLOR !== 'undefined' ? DEFAULT_PROFILE_COLOR : '#FFFFFF';
+  profile.profile_color = typeof DEFAULT_PROFILE_COLOR !== 'undefined' ? DEFAULT_PROFILE_COLOR : '#000000';
   profileStats = { posts: 0, followers: 0, following: 0, likes: 0 };
   clearProfileLocalCache();
-  try { dbPut('profile', { key: 'profile_color', val: profile.profile_color }); } catch (_) {}
+  try {
+    dbPut('profile', { key: 'profile_color', val: profile.profile_color });
+    dbPut('profile', { key: 'profile_color_bg_v', val: 2 });
+  } catch (_) {}
 
   document.getElementById('edit-profile-modal').classList.remove('open');
   renderProfileStats();
@@ -13123,7 +13182,10 @@ function handleProfilesRealtimeUpdate(row) {
       profile.profile_color = pc;
       applyProfileColor(pc);
       saveProfileLocalCache();
-      try { const p = dbPut('profile', { key: 'profile_color', val: pc }); if (p && p.catch) p.catch(function(){}); } catch (_) {}
+      try {
+        const p = dbPut('profile', { key: 'profile_color', val: pc }); if (p && p.catch) p.catch(function(){});
+        const pv = dbPut('profile', { key: 'profile_color_bg_v', val: 2 }); if (pv && pv.catch) pv.catch(function(){});
+      } catch (_) {}
     }
     if (typeof activeOtherProfileCtx !== 'undefined' && activeOtherProfileCtx && activeOtherProfileCtx.uid &&
         verifiedCacheKey(activeOtherProfileCtx.uid) === verifiedCacheKey(row.user_id)) {
@@ -13176,16 +13238,16 @@ function subscribeToProfilesRealtime() {
 
 // ═══════════════════════════════════════════════════════════════
 //  PROFILE COLOR — ADMIN-ONLY (Supabase public.profiles.profile_color)
-//  Default accent color is WHITE (#FFFFFF). Only an admin in Supabase
-//  can change profiles.profile_color (enforced by protect_profile_color
-//  trigger). Applied to Profile screen accent elements and the active
-//  Profile bottom navigation icon + border/frame ONLY when the Profile
-//  screen is active.
+//  Default Profile screen background is BLACK (#000000). Only an admin
+//  in Supabase can change profiles.profile_color (enforced by
+//  protect_profile_color trigger). Applied strictly to the #page-profile
+//  background container only — buttons, tabs, counters, avatar rings,
+//  video cards, and bottom navigation remain in clean default styling.
 // ═══════════════════════════════════════════════════════════════
-const DEFAULT_PROFILE_COLOR = '#FFFFFF';
-const PROFILE_COLOR_CACHE_MAP_KEY = 'reelflow_profile_colors_v1';
+const DEFAULT_PROFILE_COLOR = '#000000';
+const PROFILE_COLOR_CACHE_MAP_KEY = 'reelflow_profile_colors_v2';
 const PROFILE_COLORS = [
-  { hex: '#FFFFFF', name: 'White' },
+  { hex: '#000000', name: 'Black' },
   { hex: '#DB2777', name: 'Pink' },
   { hex: '#7C3AED', name: 'Violet' },
   { hex: '#2563EB', name: 'Blue' },
@@ -13199,10 +13261,10 @@ const PROFILE_COLORS = [
   { hex: '#0D9488', name: 'Teal' }
 ];
 const PROFILE_COLOR_NAME_MAP = {
+  black: '#000000',
+  default: '#000000',
+  none: '#000000',
   white: '#FFFFFF',
-  default: '#FFFFFF',
-  none: '#FFFFFF',
-  black: '#FFFFFF',
   pink: '#DB2777',
   rose: '#DB2777',
   magenta: '#D946EF',
@@ -13236,9 +13298,15 @@ function normalizeProfileColor(c) {
   if (Object.prototype.hasOwnProperty.call(PROFILE_COLOR_NAME_MAP, lower)) {
     return PROFILE_COLOR_NAME_MAP[lower];
   }
+  if (/^(?:linear|radial|conic|repeating-linear|repeating-radial)-gradient\(/i.test(raw)) {
+    if (!/[;{}]|url\s*\(|expression\s*\(/i.test(raw) && raw.endsWith(')')) {
+      return raw;
+    }
+    return DEFAULT_PROFILE_COLOR;
+  }
   const upper = raw.toUpperCase();
   const withHash = upper.startsWith('#') ? upper : ('#' + upper);
-  if (withHash === '#000000' || withHash === '#000' || withHash === '#FFF') {
+  if (withHash === '#000000' || withHash === '#000') {
     return DEFAULT_PROFILE_COLOR;
   }
   if (/^#[0-9A-F]{6}$/.test(withHash)) return withHash;
@@ -13272,14 +13340,29 @@ function getCachedUserProfileColor(userId) {
   } catch (_) {}
   return DEFAULT_PROFILE_COLOR;
 }
-// Relative luminance (WCAG), 0 = black, 1 = white.
-function profileColorLuminance(hex) {
-  const c = normalizeProfileColor(hex);
-  const r = parseInt(c.slice(1, 3), 16) / 255;
-  const g = parseInt(c.slice(3, 5), 16) / 255;
-  const b = parseInt(c.slice(5, 7), 16) / 255;
+function hexLuminance(hex6) {
+  const r = parseInt(hex6.slice(1, 3), 16) / 255;
+  const g = parseInt(hex6.slice(3, 5), 16) / 255;
+  const b = parseInt(hex6.slice(5, 7), 16) / 255;
   const lin = v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+// Relative luminance (WCAG), 0 = black, 1 = white. Supports solid hexes and CSS gradients.
+function profileColorLuminance(val) {
+  const c = normalizeProfileColor(val);
+  if (/^#[0-9A-F]{6}$/.test(c)) {
+    return hexLuminance(c);
+  }
+  const stops = c.match(/#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}\b/g);
+  if (stops && stops.length) {
+    let sum = 0;
+    stops.forEach(s => {
+      const full = s.length === 4 ? ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]) : s;
+      sum += hexLuminance(full.toUpperCase());
+    });
+    return sum / stops.length;
+  }
+  return 0;
 }
 function isLightProfileColor(hex) {
   const l = profileColorLuminance(hex);
@@ -13287,30 +13370,32 @@ function isLightProfileColor(hex) {
   const blackContrast = (l + 0.05) / 0.05;
   return blackContrast > whiteContrast;
 }
-function syncProfileNavColorState(colorOverride) {
-  const page = document.getElementById('page-profile');
-  const isProfileActive = Boolean(page && page.classList.contains('active'));
-  document.body.classList.toggle('profile-active', isProfileActive);
+function syncProfileNavColorState() {
+  document.body.classList.remove('profile-active');
   const bottomNav = document.getElementById('bottomnav');
   const navProfile = document.getElementById('nav-profile');
-  const c = normalizeProfileColor(colorOverride !== undefined ? colorOverride : profile.profile_color);
-  if (isProfileActive) {
-    if (bottomNav) bottomNav.style.setProperty('--profile-nav-color', c);
-    if (navProfile) navProfile.style.setProperty('--profile-nav-color', c);
-  } else {
-    if (bottomNav) bottomNav.style.removeProperty('--profile-nav-color');
-    if (navProfile) navProfile.style.removeProperty('--profile-nav-color');
-  }
+  [bottomNav, navProfile].forEach(el => {
+    if (!el) return;
+    el.style.removeProperty('--profile-nav-color');
+    el.style.removeProperty('--profile-nav-ink');
+    el.style.removeProperty('--profile-nav-border');
+  });
 }
 function applyProfileColor(color) {
   const c = normalizeProfileColor(color);
   profile.profile_color = c;
   const page = document.getElementById('page-profile');
   if (page) {
-    page.style.setProperty('--profile-accent', c);
-    page.classList.remove('profile-color-light');
+    page.style.removeProperty('--profile-accent');
+    if (c && c !== DEFAULT_PROFILE_COLOR) {
+      page.style.setProperty('--profile-theme-bg', c);
+      page.classList.toggle('profile-color-light', isLightProfileColor(c));
+    } else {
+      page.style.removeProperty('--profile-theme-bg');
+      page.classList.remove('profile-color-light');
+    }
   }
-  syncProfileNavColorState(c);
+  syncProfileNavColorState();
   if (profile.id) {
     cacheUserProfileColor(profile.id, c);
     saveProfileLocalCache();
@@ -13345,9 +13430,12 @@ async function refreshCurrentProfileColorFromSupabase() {
     if (profile.profile_color !== pc) {
       profile.profile_color = pc;
       applyProfileColor(pc);
-      try { const p = dbPut('profile', { key: 'profile_color', val: pc }); if (p && p.catch) p.catch(function(){}); } catch (_) {}
+      try {
+        const p = dbPut('profile', { key: 'profile_color', val: pc }); if (p && p.catch) p.catch(function(){});
+        const pv = dbPut('profile', { key: 'profile_color_bg_v', val: 2 }); if (pv && pv.catch) pv.catch(function(){});
+      } catch (_) {}
     } else {
-      syncProfileNavColorState(pc);
+      syncProfileNavColorState();
     }
   } catch (_) {}
 }
@@ -18138,7 +18226,7 @@ async function loadFollowedFriendsForMessages(force) {
             avatar_url: p.avatar_url || '',
             is_verified: p.is_verified === true,
             creator_type: ct,
-            profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(p.profile_color) : '#FFFFFF'
+            profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(p.profile_color) : '#000000'
           };
           profileMap.set(low, profObj);
           authorProfiles.set(low, profObj);
@@ -22749,11 +22837,18 @@ if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLoca
 
     // Load profile from IndexedDB (merge without clearing fresher cached stats)
     const prows = await dbGetAll('profile');
+    const colorVerRow = prows.find(r => r && r.key === 'profile_color_bg_v');
+    const hasColorV2 = colorVerRow && colorVerRow.val === 2;
     prows.forEach(r => {
       if (r.key === 'id' && r.val) profile.id = r.val;
       else if (r.key === 'is_verified') profile.is_verified = r.val === true;
       else if (r.key === 'creator_type') profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(r.val) : (r.val || null);
-      else if (r.key === 'profile_color') profile.profile_color = normalizeProfileColor(r.val);
+      else if (r.key === 'profile_color') {
+        if (hasColorV2 || String(r.val || '').trim().toUpperCase() !== '#FFFFFF') {
+          profile.profile_color = normalizeProfileColor(r.val);
+        }
+      }
+      else if (r.key === 'profile_color_bg_v') {}
       else if (r.key in profile) profile[r.key] = r.val;
       if (typeof r.key === 'string' && r.key.indexOf('verified_confirmed_') === 0 && r.val) {
         verifiedConfirmedUsers[r.key.slice('verified_confirmed_'.length)] = true;
