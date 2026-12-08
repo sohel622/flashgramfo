@@ -132,7 +132,8 @@
       .action-icon-wrap { width: 40px; height: 40px; }
       .action-icon-wrap .material-symbols-rounded { font-size: 30px; }
       .music-text { max-width: 140px; }
-      .nav-item { padding: 6px 6px; }
+      .nav-item { padding: 4px 2px; }
+      .nav-item .nav-icon { width: 52px; height: 36px; }
       .bottom-info { right: 64px; left: max(12px, env(safe-area-inset-left, 0px)); }
     }
 
@@ -1112,50 +1113,73 @@
       bottom: env(safe-area-inset-bottom, 0px);
       left: 0;
       right: 0;
-      height: 60px;
+      height: 62px;
       display: flex;
       align-items: center;
       justify-content: space-around;
-      background: rgba(0,0,0,0.92);
-      backdrop-filter: blur(16px);
+      background: rgba(11, 16, 20, 0.95);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       z-index: 100;
-      padding: 0 max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
-      border-top: 1px solid rgba(255,255,255,0.08);
+      padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+      border-top: 1px solid rgba(255,255,255,0.07);
     }
     .nav-item {
+      flex: 1;
+      max-width: 84px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
       cursor: pointer;
-      padding: 6px 12px;
+      padding: 4px 4px;
       position: relative;
-      color: rgba(255,255,255,0.4);
+      color: rgba(255,255,255,0.88);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
-    .nav-item .nav-icon { display: flex; align-items: center; justify-content: center; color: inherit; }
-    .nav-item .nav-icon svg { width: 24px; height: 24px; }
-    .nav-item .material-symbols-rounded { font-size: 24px; color: rgba(255,255,255,0.4); transition: color .18s; }
-    /* The selected icon uses the app accent color — the same on the
-       dark nav and on the light Home nav, so the active state is
-       always the same color. */
-    .nav-item.active { color: var(--accent); }
-    .nav-item.active .material-symbols-rounded { color: var(--accent); }
+    .nav-item .nav-icon {
+      width: 64px;
+      height: 40px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: inherit;
+      background: transparent;
+      transition: background-color .18s ease, color .18s ease, transform .14s ease;
+    }
+    .nav-item:active .nav-icon { transform: scale(0.94); }
+    .nav-item .nav-icon svg { width: 24px; height: 24px; display: block; }
+    .nav-item .nav-icon .nav-svg-fill { display: none; }
+    .nav-item.active .nav-icon .nav-svg-outline { display: none; }
+    .nav-item.active .nav-icon .nav-svg-fill { display: block; }
+    .nav-item .material-symbols-rounded { font-size: 24px; color: rgba(255,255,255,0.88); transition: color .18s; }
+    .nav-item.active { color: #FFFFFF; }
+    .nav-item.active .nav-icon { background: rgba(255,255,255,0.14); }
+    .nav-item.active .material-symbols-rounded { color: #FFFFFF; }
+    #nav-profile .nav-icon svg { width: 26px; height: 26px; }
     /* Light bottom nav while the white Home page is showing. */
     body.home-light #bottomnav {
       background: rgba(255,255,255,0.97);
       border-top: 1px solid rgba(0,0,0,0.08);
     }
-    body.home-light .nav-item { color: rgba(0,0,0,0.45); }
-    body.home-light .nav-item.active { color: var(--accent); }
+    body.home-light .nav-item { color: rgba(17,17,17,0.72); }
+    body.home-light .nav-item.active { color: #111111; }
+    body.home-light .nav-item.active .nav-icon { background: rgba(0,0,0,0.08); }
     .nav-badge-dot {
       position: absolute;
-      top: 4px;
-      right: 14px;
+      top: 7px;
+      right: calc(50% - 17px);
       width: 7px;
       height: 7px;
       background: var(--accent);
       border-radius: 50%;
+      box-shadow: 0 0 0 1.5px rgba(11,16,20,0.95);
+      pointer-events: none;
+    }
+    body.home-light .nav-badge-dot {
+      box-shadow: 0 0 0 1.5px rgba(255,255,255,0.97);
     }
 
     .nav-plus { display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -5663,20 +5687,39 @@
 <!-- 5. BOTTOM NAVIGATION BAR -->
 <div id="bottomnav">
   <div class="nav-item active" id="nav-home" onclick="goPage('home',this)">
-    <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+    <span class="nav-icon">
+      <svg class="nav-svg-outline" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.2c0-.7.3-1.4.9-1.8l6.4-4.9a2 2 0 0 1 2.4 0l6.4 4.9c.6.4.9 1.1.9 1.8V19a2 2 0 0 1-2 2h-3.8a.7.7 0 0 1-.7-.7v-4.6a2 2 0 1 0-4 0v4.6a.7.7 0 0 1-.7.7H5.5a2 2 0 0 1-2-2v-8.8Z"/></svg>
+      <svg class="nav-svg-fill" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M10.8 3.2a2 2 0 0 1 2.4 0l6.6 5.1c.7.5 1.1 1.4 1.1 2.3V19a2.5 2.5 0 0 1-2.5 2.5H5.6A2.5 2.5 0 0 1 3.1 19v-8.4c0-.9.4-1.8 1.1-2.3l6.6-5.1ZM10 21.5v-5.8a2 2 0 1 1 4 0v5.8h-4Z"/></svg>
+    </span>
   </div>
   <div class="nav-item" id="nav-reels" onclick="goPage('feed',this)">
-    <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg></span>
+    <span class="nav-icon">
+      <svg class="nav-svg-outline" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="2.8" width="13" height="18.4" rx="4.2"/><path fill="currentColor" stroke="none" d="M10.2 9.1c0-.5.5-.8 1-.5l4.7 2.8c.4.3.4.9 0 1.2l-4.7 2.8c-.5.3-1 0-1-.5V9.1Z"/></svg>
+      <svg class="nav-svg-fill" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9.7 2.5h4.6c2.6 0 4.2 1.6 4.2 4.2v10.6c0 2.6-1.6 4.2-4.2 4.2H9.7c-2.6 0-4.2-1.6-4.2-4.2V6.7c0-2.6 1.6-4.2 4.2-4.2Zm.5 6.6c0-.5.5-.8 1-.5l4.7 2.8c.4.3.4.9 0 1.2l-4.7 2.8c-.5.3-1 0-1-.5V9.1Z"/></svg>
+    </span>
   </div>
   <div class="nav-item" id="nav-inbox" onclick="goPage('inbox',this)">
-    <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>
+    <span class="nav-icon">
+      <svg class="nav-svg-outline" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 6.2h15.4c.9 0 1.4 1 .9 1.8l-7.9 11.4c-.5.7-1.6.6-1.9-.2L3.5 7.8c-.4-.7.1-1.6.8-1.6Z"/><path d="m7.8 13.7 6.8-4"/></svg>
+      <svg class="nav-svg-fill" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 6.2h15.4c.9 0 1.4 1 .9 1.8l-7.9 11.4c-.5.7-1.6.6-1.9-.2L3.5 7.8c-.4-.7.1-1.6.8-1.6Z" fill="currentColor" fill-opacity="0.16"/><path d="m7.8 13.7 6.8-4"/></svg>
+    </span>
     <div class="nav-badge-dot"></div>
   </div>
   <div class="nav-item" id="nav-discover" onclick="goPage('discover',this)">
-    <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+    <span class="nav-icon">
+      <svg class="nav-svg-outline" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m19.8 19.8-4.1-4.1"/></svg>
+      <svg class="nav-svg-fill" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.55" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m19.8 19.8-4.1-4.1"/></svg>
+    </span>
   </div>
   <div class="nav-item" id="nav-profile" onclick="goPage('profile',this)">
-    <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+    <span class="nav-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10.5" fill="#E4E7EC"/>
+        <circle cx="12" cy="9.2" r="3.4" fill="#7D8590"/>
+        <path d="M3.53 18.2a9.6 8.8 0 0 1 16.94 0A10.5 10.5 0 0 1 3.53 18.2Z" fill="#7D8590"/>
+        <circle cx="12" cy="12" r="10.5" fill="none" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>
+      </svg>
+    </span>
   </div>
 </div>
 
