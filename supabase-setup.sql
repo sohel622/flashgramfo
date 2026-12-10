@@ -2109,3 +2109,101 @@ CREATE TRIGGER trg_rf_guard_post_counts
 UPDATE public.posts p SET
   saves_count  = (SELECT COUNT(*) FROM public.saved_posts  s WHERE s.post_id = p.id::text),
   shares_count = (SELECT COUNT(*) FROM public.shared_posts h WHERE h.post_id = p.id::text);
+
+-- ========================================================
+-- 19) REPOSTS (Instagram-style repost button)
+-- public.reposts   : one row per user per reposted video
+-- posts.reposts_count: how many people reposted the video
+--                      (kept in step by a trigger)
+-- Anyone can read reposts (needed for a profile's Reposts tab);
+-- users can only add / remove their own. Only post ids are
+-- stored, video files are not copied, so no bucket is needed.
+-- Safe to run more than once.
+-- ========================================================
+CREATE TABLE IF NOT EXISTS public.reposts (
+  user_id    UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  post_id    TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reposts_user_created ON public.reposts (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reposts_post ON public.reposts (post_id);
+
+ALTER TABLE public.reposts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Anyone can read reposts" ON public.reposts;
+CREATE POLICY "Anyone can read reposts"
+  ON public.reposts FOR SELECT TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Users repost as themselves" ON public.reposts;
+CREATE POLICY "Users repost as themselves"
+  ON public.reposts FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users remove own reposts" ON public.reposts;
+CREATE POLICY "Users remove own reposts"
+  ON public.reposts FOR DELETE TO authenticated
+  USING (auth.uid() = user_id);
+
+GRANT SELECT ON public.reposts TO anon;
+GRANT SELECT, INSERT, DELETE ON public.reposts TO authenticated;
+
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS reposts_count INTEGER NOT NULL DEFAULT 0;
+
+-- reposts -> posts.reposts_count
+CREATE OR REPLACE FUNCTION public.rf_reposts_count()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE public.posts SET reposts_count = COALESCE(reposts_count, 0) + 1
+      WHERE id::text = NEW.post_id;
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    UPDATE public.posts SET reposts_count = GREATEST(COALESCE(reposts_count, 0) - 1, 0)
+      WHERE id::text = OLD.post_id;
+    RETURN OLD;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_rf_reposts_count ON public.reposts;
+CREATE TRIGGER trg_rf_reposts_count
+  AFTER INSERT OR DELETE ON public.reposts
+  FOR EACH ROW EXECUTE FUNCTION public.rf_reposts_count();
+
+-- Same guard as section 18, now also protecting reposts_count.
+CREATE OR REPLACE FUNCTION public.rf_guard_post_counts()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF current_user IN ('anon', 'authenticated') THEN
+    IF TG_OP = 'INSERT' THEN
+      NEW.saves_count := 0;
+      NEW.shares_count := 0;
+      NEW.reposts_count := 0;
+    ELSE
+      NEW.saves_count := OLD.saves_count;
+      NEW.shares_count := OLD.shares_count;
+      NEW.reposts_count := OLD.reposts_count;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_rf_guard_post_counts ON public.posts;
+CREATE TRIGGER trg_rf_guard_post_counts
+  BEFORE INSERT OR UPDATE ON public.posts
+  FOR EACH ROW EXECUTE FUNCTION public.rf_guard_post_counts();
+
+-- Backfill from existing rows.
+UPDATE public.posts p SET
+  reposts_count = (SELECT COUNT(*) FROM public.reposts r WHERE r.post_id = p.id::text);

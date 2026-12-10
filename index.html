@@ -951,8 +951,12 @@
     .share-friend-chip.sent .share-friend-av-wrap { opacity: 0.5; }
     .liked .like-icon { color: var(--accent) !important; animation: heartPop .35s cubic-bezier(.4,0,.2,1); }
     .liked .like-icon svg { fill: var(--accent) !important; }
-    .action-icon-wrap .material-symbols-rounded.save-icon { font-size: 27px; color: #fff; }
-    .save-icon svg { stroke-width: 2.6; }
+    .action-icon-wrap .material-symbols-rounded.ig-ic { font-size: 30px; color: #fff; }
+    .action-icon-wrap .material-symbols-rounded.ig-ic.save-icon { font-size: 28px; }
+    .ig-ic svg { stroke-width: 2.2; }
+    .reposted .repost-icon svg { stroke-width: 3; }
+    .home-post-act svg, .ht-act svg { stroke-width: 2.1; }
+    .home-post-act.reposted svg, .ht-act.reposted svg { stroke-width: 3; }
     .saved .save-icon { color: #fff !important; }
     .saved .save-icon svg { fill: #fff !important; }
     @keyframes heartPop { 0%{transform:scale(1)} 40%{transform:scale(1.4)} 70%{transform:scale(.9)} 100%{transform:scale(1)} }
@@ -4581,6 +4585,15 @@
       border-bottom: 1px solid rgba(0,0,0,0.08);
       background: #ffffff;
     }
+    .op-tab {
+      padding: 10px 18px 8px;
+      border-bottom: 2px solid transparent;
+      color: #9a9a9a;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+    .op-tab-bar { gap: 28px; }
     .op-tab-active {
       padding: 10px 18px 8px;
       border-bottom: 2px solid #111111;
@@ -5593,6 +5606,10 @@
       <span class="material-symbols-rounded">bookmark</span>
       <span class="ptab-label">Saved</span>
     </div>
+    <div class="profile-tab" id="ptab-reposts" onclick="switchProfileTab('reposts')">
+      <span class="material-symbols-rounded">ig_repost</span>
+      <span class="ptab-label">Reposts</span>
+    </div>
   </div>
 
   <div id="profile-grid-wrap"></div>
@@ -6518,7 +6535,11 @@ const P={
   share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>',
   grid_on:'<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
-  bookmark_save:'<path d="M19 21l-7-4.5L5 21V5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5z"/>',
+  bookmark_save:'<path d="M19 20.5V6.5A3.5 3.5 0 0 0 15.5 3h-7A3.5 3.5 0 0 0 5 6.5v14l7-6.3z"/>',
+  ig_heart:'<path d="M16.8 3.5c-2 0-3.6 1.1-4.8 2.9C10.8 4.6 9.2 3.5 7.2 3.5 4.3 3.5 2 5.9 2 8.9c0 5.3 7.4 10.4 9.3 11.6.4.3 1 .3 1.4 0C14.6 19.3 22 14.2 22 8.9c0-3-2.3-5.4-5.2-5.4z"/>',
+  ig_comment:'<path d="M19.6 16.2A9 9 0 1 0 16.2 19.6L21 21z"/>',
+  ig_repost:'<path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/>',
+  ig_send:'<path d="M21.5 3.5H3l6.4 6.7 2.6 10.3z"/><path d="M9.4 10.2 15.6 6.6"/>',
   check:'<path d="M5 13l4 4L19 7"/>',
   content_copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   volume_up:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/>',
@@ -7773,7 +7794,7 @@ function bootstrapAuthenticatedSession(user, force) {
       closeAuthPage();
 
       await Promise.allSettled([
-        loadUserProfileFromSupabase(uid).then(() => loadSavedPostsFromSupabase(uid)),
+        loadUserProfileFromSupabase(uid).then(() => Promise.allSettled([loadSavedPostsFromSupabase(uid), loadMyRepostsFromSupabase(uid)])),
         refreshBanState(),
         loadFollowedUserIds().then(() => loadStoryBar()),
         loadCreatorsFromSupabase(),
@@ -10797,6 +10818,7 @@ async function handleBannedLogout() {
   lastSessionBootstrapAt = 0;
   currentAuthUser = null;
   clearLocalSavedPosts();
+  clearLocalReposts();
   latestBanProfileRow = null;
   if (typeof profile !== 'undefined' && profile) {
     profile.id = null;
@@ -11581,6 +11603,7 @@ async function handleSignOut() {
   lastSessionBootstrapAt = 0;
   currentAuthUser = null;
   clearLocalSavedPosts();
+  clearLocalReposts();
   profile.id = null;
   profile.name = 'Sign In';
   profile.handle = 'user';
@@ -11606,8 +11629,9 @@ async function handleSignOut() {
 
 function switchProfileTab(tab) {
   currentProfileTab = tab;
-  ['videos', 'liked', 'private'].forEach(t => {
-    document.getElementById('ptab-' + t).classList.toggle('active', t === tab);
+  ['videos', 'liked', 'private', 'reposts'].forEach(t => {
+    const tabEl = document.getElementById('ptab-' + t);
+    if (tabEl) tabEl.classList.toggle('active', t === tab);
   });
   renderProfileGrid();
 }
@@ -11696,6 +11720,19 @@ function renderProfileGrid() {
         <span class="material-symbols-rounded">bookmark</span>
         <div class="profile-empty-title">No saved videos</div>
         <div class="profile-empty-sub">Save your favorite videos to watch them anytime</div>
+      `;
+      wrap.appendChild(empty);
+      return;
+    }
+  } else if (currentProfileTab === 'reposts') {
+    list = videos.filter(v => v && isReposted(v.id));
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'profile-empty';
+      empty.innerHTML = `
+        <span class="material-symbols-rounded">ig_repost</span>
+        <div class="profile-empty-title">No reposts yet</div>
+        <div class="profile-empty-sub">Tap the repost icon on a video to share it on your profile</div>
       `;
       wrap.appendChild(empty);
       return;
@@ -12849,21 +12886,25 @@ function makeActions(v, i) {
   wrap.innerHTML = `
     <div class="action-btn${v.liked ? ' liked' : ''}" id="like-${safeId}" onclick="toggleLike(this,'${safeId}',${i})" title="Like">
       <div class="action-icon-wrap">
-        <span class="material-symbols-rounded like-icon">favorite</span>
+        <span class="material-symbols-rounded like-icon ig-ic">ig_heart</span>
       </div>
       <div class="action-count" id="lc-${safeId}">${fmtC(v.likes)}</div>
     </div>
     <div class="action-btn" onclick="openComments('${safeId}')" title="Comments">
-      <div class="action-icon-wrap"><span class="material-symbols-rounded fi">chat_bubble</span></div>
+      <div class="action-icon-wrap"><span class="material-symbols-rounded ig-ic">ig_comment</span></div>
       <div class="action-count" id="cc-${safeId}">${fmtC(cmCount(v))}</div>
     </div>
-    <div class="action-btn${isSaved ? ' saved' : ''}" id="save-${safeId}" onclick="toggleSave('${safeId}')" title="Save">
-      <div class="action-icon-wrap"><span class="material-symbols-rounded save-icon">bookmark_save</span></div>
-      <div class="action-count" id="svc-${safeId}">${fmtC(v.saves || 0)}</div>
+    <div class="action-btn${isReposted(v.id) ? ' reposted' : ''}" id="repost-${safeId}" onclick="toggleRepost('${safeId}')" title="Repost">
+      <div class="action-icon-wrap"><span class="material-symbols-rounded repost-icon ig-ic">ig_repost</span></div>
+      <div class="action-count" id="rpc-${safeId}">${fmtC(v.reposts || 0)}</div>
     </div>
     <div class="action-btn" onclick="openShare('${safeId}')" title="Share">
-      <div class="action-icon-wrap"><span class="material-symbols-rounded" style="transform:scaleX(-1)">reply</span></div>
+      <div class="action-icon-wrap"><span class="material-symbols-rounded ig-ic">ig_send</span></div>
       <div class="action-count" id="shc-${safeId}">${fmtC(v.shares || 0)}</div>
+    </div>
+    <div class="action-btn${isSaved ? ' saved' : ''}" id="save-${safeId}" onclick="toggleSave('${safeId}')" title="Save">
+      <div class="action-icon-wrap"><span class="material-symbols-rounded save-icon ig-ic">bookmark_save</span></div>
+      <div class="action-count" id="svc-${safeId}">${fmtC(v.saves || 0)}</div>
     </div>
   `;
   return wrap;
@@ -13742,6 +13783,110 @@ function setPostCountText(prefixes, id, n) {
     const el = document.getElementById(pre + id);
     if (el) el.textContent = fmtC(n || 0);
   });
+}
+
+// ── Reposts (public.reposts) ── Instagram-style repost:
+// one row per user per video; posts.reposts_count is kept by a
+// server trigger. Each account only sees its own repost state.
+var myRepostIds = new Set();
+var repostBusy = {};
+function isReposted(id) { return myRepostIds.has(String(id)); }
+function findPostForRepost(id) {
+  const sid = String(id);
+  let v = videos.find(x => x && String(x.id) === sid);
+  if (!v && typeof homeTheatrePosts !== 'undefined' && Array.isArray(homeTheatrePosts)) {
+    v = homeTheatrePosts.find(x => x && String(x.id) === sid);
+  }
+  return v || null;
+}
+function applyRepostUI(id) {
+  const sid = String(id);
+  const on = isReposted(sid);
+  const v = findPostForRepost(sid);
+  ['repost-', 'hrepost-'].forEach(pre => {
+    const el = document.getElementById(pre + sid);
+    if (el) el.classList.toggle('reposted', on);
+  });
+  if (v) setPostCountText(['rpc-', 'hrpc-'], sid, v.reposts || 0);
+  document.querySelectorAll('.ht-slide').forEach(sl => {
+    if (sl.getAttribute('data-post-id') !== sid) return;
+    const b = sl.querySelector('[data-ht-action="repost"]');
+    if (b) b.classList.toggle('reposted', on);
+    const c = sl.querySelector('[data-ht-count="repost"]');
+    if (c && v) c.textContent = fmtC(v.reposts || 0);
+  });
+}
+function refreshAllRepostUI() {
+  document.querySelectorAll('[id^="repost-"], [id^="hrepost-"]').forEach(el => {
+    el.classList.toggle('reposted', isReposted(el.id.replace(/^h?repost-/, '')));
+  });
+  document.querySelectorAll('.ht-slide').forEach(sl => {
+    const b = sl.querySelector('[data-ht-action="repost"]');
+    if (b) b.classList.toggle('reposted', isReposted(sl.getAttribute('data-post-id')));
+  });
+}
+async function toggleRepost(id) {
+  if (!currentAuthUser || !currentAuthUser.id) {
+    showToast('Please sign in to repost');
+    if (typeof openAuthModal === 'function') openAuthModal();
+    return;
+  }
+  const uid = String(currentAuthUser.id);
+  const sid = String(id);
+  if (repostBusy[sid]) return;
+  repostBusy[sid] = true;
+  const on = !isReposted(sid);
+  const v = findPostForRepost(sid);
+  const setState = (state) => {
+    if (state) myRepostIds.add(sid); else myRepostIds.delete(sid);
+    if (v) v.reposts = Math.max(0, (v.reposts || 0) + (state ? 1 : -1));
+    applyRepostUI(sid);
+  };
+  setState(on);
+  showToast(on ? 'Reposted' : 'Repost removed');
+  try {
+    if (!supabaseClient) throw new Error('offline');
+    const q = on
+      ? supabaseClient.from('reposts').upsert({ user_id: uid, post_id: sid }, { onConflict: 'user_id,post_id', ignoreDuplicates: true })
+      : supabaseClient.from('reposts').delete().eq('user_id', uid).eq('post_id', sid);
+    const { error } = await q;
+    if (error) throw error;
+  } catch (e) {
+    console.warn('reposts note:', (e && e.message) || e);
+    if (savedPostsUid() === uid) { setState(!on); showToast('Could not update repost. Try again.'); }
+  } finally {
+    repostBusy[sid] = false;
+    if (typeof currentProfileTab !== 'undefined' && currentProfileTab === 'reposts') renderProfileGrid();
+  }
+}
+function clearLocalReposts() {
+  myRepostIds = new Set();
+  refreshAllRepostUI();
+  if (typeof currentProfileTab !== 'undefined' && currentProfileTab === 'reposts') { try { renderProfileGrid(); } catch (_) {} }
+}
+async function loadMyRepostsFromSupabase(uid) {
+  uid = String(uid || savedPostsUid() || '');
+  if (!uid || !supabaseClient) return;
+  clearLocalReposts();
+  try {
+    const { data, error } = await supabaseClient.from('reposts')
+      .select('post_id').eq('user_id', uid).limit(2000);
+    if (error) { console.warn('reposts load note:', error.message || error); return; }
+    if (savedPostsUid() !== uid) return;
+    myRepostIds = new Set((data || []).map(r => String(r.post_id)));
+    refreshAllRepostUI();
+    if (typeof currentProfileTab !== 'undefined' && currentProfileTab === 'reposts') renderProfileGrid();
+  } catch (e) { console.warn('reposts load note:', e); }
+}
+async function fetchRepostIdsForUser(uid) {
+  if (!uid || !supabaseClient) return [];
+  try {
+    const { data, error } = await supabaseClient.from('reposts')
+      .select('post_id, created_at').eq('user_id', String(uid))
+      .order('created_at', { ascending: false }).limit(500);
+    if (error) { console.warn('reposts read note:', error.message || error); return []; }
+    return (data || []).map(r => String(r.post_id));
+  } catch (e) { console.warn('reposts read note:', e); return []; }
 }
 
 async function toggleSave(id) {
@@ -14990,6 +15135,7 @@ function mapPostToVideo(p, myId) {
     comments: p.comments_count || 0,
     shares: p.shares_count || 0,
     saves: p.saves_count || 0,
+    reposts: p.reposts_count || 0,
     views: p.views || 42,
     isDatabasePost: true,
     userComments: []
@@ -17729,8 +17875,9 @@ async function openOtherUserProfile(uid, handleHint) {
       + renderOtherProfileActionsHTML(resolvedUid, alreadyFollowing)
       + (uBio ? '<div class="op-bio">' + escapeHtml(uBio) + '</div>' : '')
       + '</div>'
-      + '<div class="op-tab-bar"><div class="op-tab-active"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="3" height="16" rx="1"/><rect x="10.5" y="4" width="3" height="16" rx="1"/><rect x="17" y="4" width="3" height="16" rx="1"/></svg></div></div>'
-      + '<div id="other-profile-grid-mount"></div>';
+      + '<div class="op-tab-bar"><div class="op-tab op-tab-active" data-op-tab="videos" onclick="switchOtherProfileTab(\'videos\')"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="3" height="16" rx="1"/><rect x="10.5" y="4" width="3" height="16" rx="1"/><rect x="17" y="4" width="3" height="16" rx="1"/></svg></div><div class="op-tab" data-op-tab="reposts" onclick="switchOtherProfileTab(\'reposts\')" title="Reposts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/></svg></div></div>'
+      + '<div id="other-profile-grid-mount"></div>'
+      + '<div id="other-profile-reposts-mount" style="display:none"></div>';
 
     hydrateAvatars(body);
     refreshAllVerifiedBadgeSlots();
@@ -17769,6 +17916,52 @@ async function openOtherUserProfile(uid, handleHint) {
     console.warn('openOtherUserProfile error:', err);
     body.innerHTML = '<div class="profile-empty"><span class="material-symbols-rounded">error_outline</span><div class="profile-empty-title">Could not load profile</div><div class="profile-empty-sub">Please try again later.</div></div>';
   }
+}
+
+function switchOtherProfileTab(tab) {
+  document.querySelectorAll('#other-profile-modal .op-tab[data-op-tab]').forEach(t => {
+    t.classList.toggle('op-tab-active', t.getAttribute('data-op-tab') === tab);
+  });
+  const gridMount = document.getElementById('other-profile-grid-mount');
+  const repMount = document.getElementById('other-profile-reposts-mount');
+  if (gridMount) gridMount.style.display = tab === 'reposts' ? 'none' : '';
+  if (repMount) repMount.style.display = tab === 'reposts' ? '' : 'none';
+  if (tab === 'reposts' && repMount) loadOtherProfileReposts(repMount);
+}
+
+async function loadOtherProfileReposts(mount) {
+  const ctx = activeOtherProfileCtx || {};
+  const uid = ctx.uid ? String(ctx.uid) : '';
+  mount.innerHTML = '<div class="profile-empty"><div class="profile-empty-sub">Loading reposts…</div></div>';
+  const ids = await fetchRepostIdsForUser(uid);
+  if (!activeOtherProfileCtx || String(activeOtherProfileCtx.uid || '') !== uid) return;
+  const list = ids.map(id => videos.find(x => x && String(x.id) === id)).filter(Boolean);
+  if (!list.length) {
+    mount.innerHTML = '<div class="profile-empty"><span class="material-symbols-rounded">ig_repost</span><div class="profile-empty-title">No reposts yet</div><div class="profile-empty-sub">Videos reposted by @' + escapeHtml(ctx.handle || '') + ' will appear here</div></div>';
+    return;
+  }
+  const grid = document.createElement('div');
+  grid.className = 'video-grid';
+  list.forEach(pv => {
+    const item = document.createElement('div');
+    item.className = 'grid-item';
+    item.onclick = () => {
+      closeOtherUserProfile();
+      openInFeed(pv.id);
+    };
+    const thumb = makeGridThumb(pv);
+    if (thumb) {
+      item.appendChild(thumb);
+      attachGridMediaShimmer(item, thumb);
+    }
+    const badge = document.createElement('div');
+    badge.className = 'grid-badge';
+    badge.innerHTML = `<span class="material-symbols-rounded">play_arrow</span><span>${fmtN(pv.views || (pv.likes || 0) * 3 || 120)}</span>`;
+    item.appendChild(badge);
+    grid.appendChild(item);
+  });
+  mount.innerHTML = '';
+  mount.appendChild(grid);
 }
 
 function viewCreatorProfile(handle) {
@@ -19693,6 +19886,11 @@ const LUCIDE_ICONS = {
   'message-circle': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
   send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  'ig-heart': '<path d="M16.8 3.5c-2 0-3.6 1.1-4.8 2.9C10.8 4.6 9.2 3.5 7.2 3.5 4.3 3.5 2 5.9 2 8.9c0 5.3 7.4 10.4 9.3 11.6.4.3 1 .3 1.4 0C14.6 19.3 22 14.2 22 8.9c0-3-2.3-5.4-5.2-5.4z"/>',
+  'ig-comment': '<path d="M19.6 16.2A9 9 0 1 0 16.2 19.6L21 21z"/>',
+  'ig-repost': '<path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/>',
+  'ig-send': '<path d="M21.5 3.5H3l6.4 6.7 2.6 10.3z"/><path d="M9.4 10.2 15.6 6.6"/>',
+  'ig-save': '<path d="M19 20.5V6.5A3.5 3.5 0 0 0 15.5 3h-7A3.5 3.5 0 0 0 5 6.5v14l7-6.3z"/>',
   'more-horizontal': '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -20889,11 +21087,13 @@ function homePostCardHTML(v, idx, homePos) {
     + '<button class="home-post-sound" onclick="toggleHomeSound(event, this)" title="Sound">' + lucideIcon(window._muted === false ? 'volume-2' : 'volume-x', 20) + '</button>'
     + '</div>'
     + '<div class="home-post-actions">'
-    + '<button class="home-post-act' + (v.liked ? ' liked' : '') + '" id="hlike-' + escapeHtml(String(v.id)) + '" onclick="toggleHomeLike(this,\'' + escapeHtml(String(v.id)) + '\',' + idx + ')" title="Like">' + lucideIcon('heart', 26) + '</button>'
-    + '<button class="home-post-act" onclick="openComments(\'' + escapeHtml(String(v.id)) + '\')" title="Comment">' + lucideIcon('message-circle', 26) + '</button>'
-    + '<button class="home-post-act" onclick="openShare(\'' + escapeHtml(String(v.id)) + '\')" title="Share">' + lucideIcon('send', 26) + '</button>'
+    + '<button class="home-post-act' + (v.liked ? ' liked' : '') + '" id="hlike-' + escapeHtml(String(v.id)) + '" onclick="toggleHomeLike(this,\'' + escapeHtml(String(v.id)) + '\',' + idx + ')" title="Like">' + lucideIcon('ig-heart', 26) + '</button>'
+    + '<button class="home-post-act" onclick="openComments(\'' + escapeHtml(String(v.id)) + '\')" title="Comment">' + lucideIcon('ig-comment', 26) + '</button>'
+    + '<button class="home-post-act' + (isReposted(v.id) ? ' reposted' : '') + '" id="hrepost-' + escapeHtml(String(v.id)) + '" onclick="toggleRepost(\'' + escapeHtml(String(v.id)) + '\')" title="Repost">' + lucideIcon('ig-repost', 26) + '</button>'
+    + '<span class="home-post-cnt" id="hrpc-' + escapeHtml(String(v.id)) + '">' + fmtC(v.reposts || 0) + '</span>'
+    + '<button class="home-post-act" onclick="openShare(\'' + escapeHtml(String(v.id)) + '\')" title="Share">' + lucideIcon('ig-send', 26) + '</button>'
     + '<span class="home-post-cnt" id="hshc-' + escapeHtml(String(v.id)) + '">' + fmtC(v.shares || 0) + '</span>'
-    + '<button class="home-post-act save' + (isSaved ? ' saved' : '') + '" id="hsave-' + escapeHtml(String(v.id)) + '" onclick="toggleHomeSave(\'' + escapeHtml(String(v.id)) + '\')" title="Save">' + lucideIcon('bookmark', 26) + '</button>'
+    + '<button class="home-post-act save' + (isSaved ? ' saved' : '') + '" id="hsave-' + escapeHtml(String(v.id)) + '" onclick="toggleHomeSave(\'' + escapeHtml(String(v.id)) + '\')" title="Save">' + lucideIcon('ig-save', 26) + '</button>'
     + '<span class="home-post-cnt" id="hsvc-' + escapeHtml(String(v.id)) + '">' + fmtC(v.saves || 0) + '</span>'
     + '</div>'
     + '<div class="home-post-likes" id="hlc-' + escapeHtml(String(v.id)) + '" data-post-id="' + escapeHtml(String(v.id)) + '" onclick="openLikesList(this.getAttribute(\'data-post-id\'))" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openLikesList(this.getAttribute(\'data-post-id\'));}" role="button" tabindex="0">' + homeLikesText(v) + '</div>'
@@ -21597,6 +21797,10 @@ function syncHomeTheatreCounts() {
   if (commentCount) commentCount.textContent = fmtC(cmCount(v));
   const shareCount = slide.querySelector('[data-ht-count="share"]');
   if (shareCount) shareCount.textContent = fmtC(v.shares || 0);
+  const repostBtn = slide.querySelector('[data-ht-action="repost"]');
+  if (repostBtn) repostBtn.classList.toggle('reposted', isReposted(v.id));
+  const repostCount = slide.querySelector('[data-ht-count="repost"]');
+  if (repostCount) repostCount.textContent = fmtC(v.reposts || 0);
 }
 
 function homeTheatreSlideHTML(v, slideIdx) {
@@ -21620,15 +21824,19 @@ function homeTheatreSlideHTML(v, slideIdx) {
     + '</div></div>'
     + '<div class="ht-actions">'
     + '<div class="ht-act-wrap">'
-    + '<button class="ht-act' + (v.liked ? ' liked' : '') + '" data-ht-action="like" onclick="toggleHomeTheatreLike(\'' + pid + '\')" title="Like" aria-label="Like">' + lucideIcon('heart', 26) + '</button>'
+    + '<button class="ht-act' + (v.liked ? ' liked' : '') + '" data-ht-action="like" onclick="toggleHomeTheatreLike(\'' + pid + '\')" title="Like" aria-label="Like">' + lucideIcon('ig-heart', 26) + '</button>'
     + '<span class="ht-count" data-ht-count="like">' + fmtC(v.likes || 0) + '</span>'
     + '</div>'
     + '<div class="ht-act-wrap">'
-    + '<button class="ht-act" data-ht-action="comment" onclick="openHomeTheatreComments(\'' + pid + '\')" title="Comment" aria-label="Comment">' + lucideIcon('message-circle', 26) + '</button>'
+    + '<button class="ht-act" data-ht-action="comment" onclick="openHomeTheatreComments(\'' + pid + '\')" title="Comment" aria-label="Comment">' + lucideIcon('ig-comment', 26) + '</button>'
     + '<span class="ht-count" data-ht-count="comment">' + fmtC(cmCount(v)) + '</span>'
     + '</div>'
     + '<div class="ht-act-wrap">'
-    + '<button class="ht-act" data-ht-action="share" onclick="openHomeTheatreShare(\'' + pid + '\')" title="Share" aria-label="Share">' + lucideIcon('send', 26) + '</button>'
+    + '<button class="ht-act' + (isReposted(v.id) ? ' reposted' : '') + '" data-ht-action="repost" onclick="toggleRepost(\'' + pid + '\')" title="Repost" aria-label="Repost">' + lucideIcon('ig-repost', 26) + '</button>'
+    + '<span class="ht-count" data-ht-count="repost">' + fmtC(v.reposts || 0) + '</span>'
+    + '</div>'
+    + '<div class="ht-act-wrap">'
+    + '<button class="ht-act" data-ht-action="share" onclick="openHomeTheatreShare(\'' + pid + '\')" title="Share" aria-label="Share">' + lucideIcon('ig-send', 26) + '</button>'
     + '<span class="ht-count" data-ht-count="share">' + fmtC(v.shares || 0) + '</span>'
     + '</div>'
     + '</div>'
