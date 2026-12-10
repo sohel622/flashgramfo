@@ -946,6 +946,9 @@
       text-shadow: 0 1px 4px rgba(0,0,0,0.85);
     }
     .action-count:empty { display: none; }
+    .home-post-cnt { font-size: 13px; font-weight: 700; color: #111; margin: 0 4px 0 -4px; }
+    .share-friend-sent { font-size: 10px; font-weight: 700; color: var(--fg2); }
+    .share-friend-chip.sent .share-friend-av-wrap { opacity: 0.5; }
     .liked .like-icon { color: var(--accent) !important; animation: heartPop .35s cubic-bezier(.4,0,.2,1); }
     .liked .like-icon svg { fill: var(--accent) !important; }
     .saved .save-icon { color: #f59e0b !important; }
@@ -12853,9 +12856,11 @@ function makeActions(v, i) {
     </div>
     <div class="action-btn${isSaved ? ' saved' : ''}" id="save-${safeId}" onclick="toggleSave('${safeId}')" title="Save">
       <div class="action-icon-wrap"><span class="material-symbols-rounded save-icon">bookmark</span></div>
+      <div class="action-count" id="svc-${safeId}">${fmtC(v.saves || 0)}</div>
     </div>
     <div class="action-btn" onclick="openShare('${safeId}')" title="Share">
       <div class="action-icon-wrap"><span class="material-symbols-rounded" style="transform:scaleX(-1)">reply</span></div>
+      <div class="action-count" id="shc-${safeId}">${fmtC(v.shares || 0)}</div>
     </div>
   `;
   return wrap;
@@ -13729,6 +13734,13 @@ function toggleFollow(e, id) {
   showToast(isF ? 'Following creator! ✨' : 'Unfollowed');
 }
 
+function setPostCountText(prefixes, id, n) {
+  prefixes.forEach(pre => {
+    const el = document.getElementById(pre + id);
+    if (el) el.textContent = fmtC(n || 0);
+  });
+}
+
 async function toggleSave(id) {
   if (!profile.saved) profile.saved = [];
   const idx = profile.saved.indexOf(id);
@@ -13736,6 +13748,13 @@ async function toggleSave(id) {
   if (on) { const sv = videos.find(x => x.id === id); if (sv) recordFeedEvent('save', sv); }
   if (on) profile.saved.push(id);
   else profile.saved.splice(idx, 1);
+  {
+    const cv = videos.find(x => x && String(x.id) === String(id));
+    if (cv) {
+      cv.saves = Math.max(0, (cv.saves || 0) + (on ? 1 : -1));
+      setPostCountText(['svc-', 'hsvc-'], id, cv.saves);
+    }
+  }
 
   const b = document.getElementById('save-' + id);
   if (b) {
@@ -14967,6 +14986,7 @@ function mapPostToVideo(p, myId) {
     likes: p.likes_count || 0,
     comments: p.comments_count || 0,
     shares: p.shares_count || 0,
+    saves: p.saves_count || 0,
     views: p.views || 42,
     isDatabasePost: true,
     userComments: []
@@ -16391,6 +16411,26 @@ async function postComment() {
 let selectedShareFriendId = null;
 let shareDmSendingInFlight = false;
 
+// One share per friend per video: receivers this video was already
+// sent to by me (from public.shared_posts).
+let shareSentReceivers = new Set();
+function isShareSentTo(uid) {
+  return shareSentReceivers.has(String(uid || '').toLowerCase());
+}
+async function loadShareSentReceivers(postId) {
+  const me = (currentAuthUser && currentAuthUser.id) ? String(currentAuthUser.id) : '';
+  if (!me || !supabaseClient || postId == null) return;
+  try {
+    const { data, error } = await supabaseClient.from('shared_posts')
+      .select('receiver_id').eq('sender_id', me).eq('post_id', String(postId)).limit(1000);
+    if (error) { console.warn('shared_posts sent note:', error.message || error); return; }
+    if (String(window._shareId) !== String(postId)) return;
+    shareSentReceivers = new Set((data || []).map(r => String(r.receiver_id).toLowerCase()));
+    if (selectedShareFriendId && isShareSentTo(selectedShareFriendId)) selectedShareFriendId = null;
+    renderShareFriendsList();
+  } catch (e) { console.warn('shared_posts sent note:', e); }
+}
+
 function openShare(id) {
   window._shareId = id;
   selectedShareFriendId = null;
@@ -16406,6 +16446,8 @@ function openShare(id) {
   }
   const urlEl = document.getElementById('shareUrl');
   if (urlEl) urlEl.textContent = 'reelflow.app/v/' + id;
+  shareSentReceivers = new Set();
+  loadShareSentReceivers(id);
   renderShareFriendsList();
   if (currentAuthUser && currentAuthUser.id && typeof loadFollowedFriendsForMessages === 'function') {
     const myId = String(currentAuthUser.id);
@@ -16453,16 +16495,18 @@ function renderShareFriendsList() {
     const cleanHandle = String(f.username || f.handle || '').replace(/^@/, '');
     const dispName = f.name || cleanHandle || 'Friend';
     const isSel = selectedShareFriendId && uid.toLowerCase() === String(selectedShareFriendId).toLowerCase();
+    const isSent = isShareSentTo(uid);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'share-friend-chip' + (isSel ? ' selected' : '');
+    btn.className = 'share-friend-chip' + (isSel ? ' selected' : '') + (isSent ? ' sent' : '');
     btn.onclick = () => selectShareFriend(uid);
     btn.innerHTML =
       '<div class="share-friend-av-wrap">' +
         avatarHTML(uid, dispName, f.avatar_url, 46) +
         '<span class="share-friend-check"><span class="material-symbols-rounded" style="font-size:13px;font-weight:700;">check</span></span>' +
       '</div>' +
-      '<span class="share-friend-name">' + escapeHtml(dispName) + verifiedBadgeSlotHTML(uid, f.is_verified || isUserVerified(uid) || isHandleVerified(cleanHandle), cleanHandle) + '</span>';
+      '<span class="share-friend-name">' + escapeHtml(dispName) + verifiedBadgeSlotHTML(uid, f.is_verified || isUserVerified(uid) || isHandleVerified(cleanHandle), cleanHandle) + '</span>' +
+      (isSent ? '<span class="share-friend-sent">Sent</span>' : '');
     row.appendChild(btn);
   });
   host.innerHTML = '';
@@ -16475,6 +16519,10 @@ function renderShareFriendsList() {
 function selectShareFriend(uid) {
   const target = String(uid || '').trim();
   if (!target) return;
+  if (isShareSentTo(target)) {
+    showToast('Already sent this video to this friend');
+    return;
+  }
   if (selectedShareFriendId && selectedShareFriendId.toLowerCase() === target.toLowerCase()) {
     selectedShareFriendId = null;
   } else {
@@ -16582,9 +16630,26 @@ async function sendSharedVideoToSelectedFriend() {
   const friendHandle = String(friend.username || friend.handle || '').replace(/^@/, '');
   const friendName = friend.name || friendHandle || 'Friend';
 
+  if (isShareSentTo(friendId)) {
+    showToast('Already sent this video to this friend');
+    return false;
+  }
+
   shareDmSendingInFlight = true;
   updateShareDmComposeUI();
+  let shareRowId = null;
   try {
+    // Record the share first: the server allows one row per
+    // sender + friend + video, so a second send stops here.
+    const rec = await recordSharedPostToSupabase(friendId, v.id, note);
+    if (rec.duplicate) {
+      shareSentReceivers.add(friendId.toLowerCase());
+      selectedShareFriendId = null;
+      renderShareFriendsList();
+      showToast('Already sent this video to this friend');
+      return false;
+    }
+    shareRowId = rec.id;
     let thread = findChatThreadByPartner(friendId, friendHandle);
     if (!thread) {
       thread = {
@@ -16613,14 +16678,22 @@ async function sendSharedVideoToSelectedFriend() {
       thread: thread,
       skipRestoreInput: true
     });
-    if (!ok) return false;
+    if (!ok) {
+      // Message did not go: remove the share record so it is not counted.
+      if (shareRowId != null) {
+        try { await supabaseClient.from('shared_posts').delete().eq('id', shareRowId); } catch (_) {}
+      }
+      return false;
+    }
 
-    recordSharedPostToSupabase(friendId, v.id, note);
     recordFeedEvent('share', v);
-    v.shares = (v.shares || 0) + 1;
-    const shc = document.getElementById('shc-' + v.id);
-    if (shc) shc.textContent = fmtC(v.shares);
-    try { if (!v.isSeed) dbPut('videos', v); } catch (_) {}
+    if (shareRowId != null) {
+      shareSentReceivers.add(friendId.toLowerCase());
+      v.shares = (v.shares || 0) + 1;
+      setPostCountText(['shc-', 'hshc-'], v.id, v.shares);
+      if (typeof syncHomeTheatreCounts === 'function') { try { syncHomeTheatreCounts(); } catch (_) {} }
+      try { if (!v.isSeed) dbPut('videos', v); } catch (_) {}
+    }
 
     if (noteInp) noteInp.value = '';
     selectedShareFriendId = null;
@@ -16640,16 +16713,24 @@ async function sendSharedVideoToSelectedFriend() {
 // After a video is sent to a friend in chat, keep a permanent record
 // (sender -> receiver, post) on the server. Best effort: never blocks
 // or fails the share itself.
-function recordSharedPostToSupabase(receiverId, postId, note) {
+async function recordSharedPostToSupabase(receiverId, postId, note) {
+  // Returns { id } when recorded, { duplicate: true } when this video was
+  // already sent to this friend, or {} on any other problem (the share
+  // still goes through, it just isn't counted).
   try {
     const me = (currentAuthUser && currentAuthUser.id) ? String(currentAuthUser.id) : '';
     const to = String(receiverId || '');
-    if (!me || !to || postId == null || !supabaseClient) return;
-    supabaseClient.from('shared_posts')
+    if (!me || !to || postId == null || !supabaseClient) return {};
+    const { data, error } = await supabaseClient.from('shared_posts')
       .insert({ sender_id: me, receiver_id: to, post_id: String(postId), note: note ? String(note) : null })
-      .then(({ error }) => { if (error) console.warn('shared_posts note:', error.message || error); })
-      .catch(e => console.warn('shared_posts note:', e));
-  } catch (e) { console.warn('shared_posts note:', e); }
+      .select('id').maybeSingle();
+    if (error) {
+      if (String(error.code) === '23505') return { duplicate: true };
+      console.warn('shared_posts note:', error.message || error);
+      return {};
+    }
+    return { id: data && data.id != null ? data.id : null };
+  } catch (e) { console.warn('shared_posts note:', e); return {}; }
 }
 
 function resumeActiveHomeTheatreVideo() {
@@ -16667,13 +16748,7 @@ function shareAct(type) {
   if (type === 'story') {
     const shareId = window._shareId;
     const v = videos.find(x => String(x.id) === String(shareId));
-    if (v) {
-      recordFeedEvent('share', v);
-      v.shares = (v.shares || 0) + 1;
-      const shc = document.getElementById('shc-' + v.id);
-      if (shc) shc.textContent = fmtC(v.shares);
-      try { if (!v.isSeed) dbPut('videos', v); } catch(_){}
-    }
+    if (v) recordFeedEvent('share', v);
     resumeActiveFeedVideo();
     resumeActiveHomeTheatreVideo();
     shareVideoToStory(shareId);
@@ -16682,13 +16757,7 @@ function shareAct(type) {
   resumeActiveFeedVideo();
   resumeActiveHomeTheatreVideo();
   const v = videos.find(x => String(x.id) === String(window._shareId));
-  if (v) {
-    recordFeedEvent('share', v);
-    v.shares = (v.shares || 0) + 1;
-    const shc = document.getElementById('shc-' + v.id);
-    if (shc) shc.textContent = fmtC(v.shares);
-    try { if (!v.isSeed) dbPut('videos', v); } catch(_){}
-  }
+  if (v) recordFeedEvent('share', v);
   const url = 'https://' + document.getElementById('shareUrl').textContent;
   if (type === 'native' && navigator.share) {
     navigator.share({ title: 'ReelFlow Video', url }).catch(()=>{});
@@ -20820,7 +20889,9 @@ function homePostCardHTML(v, idx, homePos) {
     + '<button class="home-post-act' + (v.liked ? ' liked' : '') + '" id="hlike-' + escapeHtml(String(v.id)) + '" onclick="toggleHomeLike(this,\'' + escapeHtml(String(v.id)) + '\',' + idx + ')" title="Like">' + lucideIcon('heart', 26) + '</button>'
     + '<button class="home-post-act" onclick="openComments(\'' + escapeHtml(String(v.id)) + '\')" title="Comment">' + lucideIcon('message-circle', 26) + '</button>'
     + '<button class="home-post-act" onclick="openShare(\'' + escapeHtml(String(v.id)) + '\')" title="Share">' + lucideIcon('send', 26) + '</button>'
+    + '<span class="home-post-cnt" id="hshc-' + escapeHtml(String(v.id)) + '">' + fmtC(v.shares || 0) + '</span>'
     + '<button class="home-post-act save' + (isSaved ? ' saved' : '') + '" id="hsave-' + escapeHtml(String(v.id)) + '" onclick="toggleHomeSave(\'' + escapeHtml(String(v.id)) + '\')" title="Save">' + lucideIcon('bookmark', 26) + '</button>'
+    + '<span class="home-post-cnt" id="hsvc-' + escapeHtml(String(v.id)) + '">' + fmtC(v.saves || 0) + '</span>'
     + '</div>'
     + '<div class="home-post-likes" id="hlc-' + escapeHtml(String(v.id)) + '" data-post-id="' + escapeHtml(String(v.id)) + '" onclick="openLikesList(this.getAttribute(\'data-post-id\'))" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openLikesList(this.getAttribute(\'data-post-id\'));}" role="button" tabindex="0">' + homeLikesText(v) + '</div>'
     + caption

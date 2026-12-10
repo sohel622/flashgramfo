@@ -1991,3 +1991,121 @@ CREATE POLICY "Sender or receiver delete shares"
 
 GRANT SELECT, INSERT, DELETE ON public.shared_posts TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.shared_posts_id_seq TO authenticated;
+
+-- ========================================================
+-- 18) SAVE + SHARE COUNTS, ONE SHARE PER FRIEND PER VIDEO
+-- posts.saves_count : how many people saved the video
+--                     (kept in step with public.saved_posts)
+-- posts.shares_count: how many times it was sent to a friend
+--                     in chat (kept in step with public.shared_posts)
+-- A video can be sent to the same friend only once.
+-- Counts are changed only by these triggers; users cannot
+-- set them directly. Safe to run more than once.
+-- ========================================================
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS saves_count  INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS shares_count INTEGER NOT NULL DEFAULT 0;
+
+-- Remove repeated shares (same sender + friend + video), keep the first.
+DELETE FROM public.shared_posts a
+  USING public.shared_posts b
+  WHERE a.sender_id = b.sender_id
+    AND a.receiver_id = b.receiver_id
+    AND a.post_id = b.post_id
+    AND a.id > b.id;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'shared_posts_once_per_friend'
+      AND conrelid = 'public.shared_posts'::regclass
+  ) THEN
+    ALTER TABLE public.shared_posts
+      ADD CONSTRAINT shared_posts_once_per_friend UNIQUE (sender_id, receiver_id, post_id);
+  END IF;
+END $$;
+
+-- saved_posts -> posts.saves_count
+CREATE OR REPLACE FUNCTION public.rf_saved_posts_count()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE public.posts SET saves_count = COALESCE(saves_count, 0) + 1
+      WHERE id::text = NEW.post_id;
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    UPDATE public.posts SET saves_count = GREATEST(COALESCE(saves_count, 0) - 1, 0)
+      WHERE id::text = OLD.post_id;
+    RETURN OLD;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_rf_saved_posts_count ON public.saved_posts;
+CREATE TRIGGER trg_rf_saved_posts_count
+  AFTER INSERT OR DELETE ON public.saved_posts
+  FOR EACH ROW EXECUTE FUNCTION public.rf_saved_posts_count();
+
+-- shared_posts -> posts.shares_count
+CREATE OR REPLACE FUNCTION public.rf_shared_posts_count()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    UPDATE public.posts SET shares_count = COALESCE(shares_count, 0) + 1
+      WHERE id::text = NEW.post_id;
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    UPDATE public.posts SET shares_count = GREATEST(COALESCE(shares_count, 0) - 1, 0)
+      WHERE id::text = OLD.post_id;
+    RETURN OLD;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_rf_shared_posts_count ON public.shared_posts;
+CREATE TRIGGER trg_rf_shared_posts_count
+  AFTER INSERT OR DELETE ON public.shared_posts
+  FOR EACH ROW EXECUTE FUNCTION public.rf_shared_posts_count();
+
+-- Users (app roles) cannot set the counts themselves: on their own
+-- inserts the counts start at 0, on their own updates they stay as
+-- they were. The counting triggers above run as the table owner and
+-- are not affected.
+CREATE OR REPLACE FUNCTION public.rf_guard_post_counts()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF current_user IN ('anon', 'authenticated') THEN
+    IF TG_OP = 'INSERT' THEN
+      NEW.saves_count := 0;
+      NEW.shares_count := 0;
+    ELSE
+      NEW.saves_count := OLD.saves_count;
+      NEW.shares_count := OLD.shares_count;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_rf_guard_post_counts ON public.posts;
+CREATE TRIGGER trg_rf_guard_post_counts
+  BEFORE INSERT OR UPDATE ON public.posts
+  FOR EACH ROW EXECUTE FUNCTION public.rf_guard_post_counts();
+
+-- Backfill both counts from the rows that already exist.
+UPDATE public.posts p SET
+  saves_count  = (SELECT COUNT(*) FROM public.saved_posts  s WHERE s.post_id = p.id::text),
+  shares_count = (SELECT COUNT(*) FROM public.shared_posts h WHERE h.post_id = p.id::text);
