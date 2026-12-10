@@ -951,8 +951,10 @@
     .share-friend-chip.sent .share-friend-av-wrap { opacity: 0.5; }
     .liked .like-icon { color: var(--accent) !important; animation: heartPop .35s cubic-bezier(.4,0,.2,1); }
     .liked .like-icon svg { fill: var(--accent) !important; }
-    .saved .save-icon { color: #f59e0b !important; }
-    .saved .save-icon svg { fill: #f59e0b !important; }
+    .action-icon-wrap .material-symbols-rounded.save-icon { font-size: 27px; color: #fff; }
+    .save-icon svg { stroke-width: 2.6; }
+    .saved .save-icon { color: #fff !important; }
+    .saved .save-icon svg { fill: #fff !important; }
     @keyframes heartPop { 0%{transform:scale(1)} 40%{transform:scale(1.4)} 70%{transform:scale(.9)} 100%{transform:scale(1)} }
 
     /* Double Tap Heart & Floating Hearts */
@@ -6516,6 +6518,7 @@ const P={
   share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>',
   grid_on:'<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
   bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+  bookmark_save:'<path d="M19 21l-7-4.5L5 21V5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5z"/>',
   check:'<path d="M5 13l4 4L19 7"/>',
   content_copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   volume_up:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/>',
@@ -12855,7 +12858,7 @@ function makeActions(v, i) {
       <div class="action-count" id="cc-${safeId}">${fmtC(cmCount(v))}</div>
     </div>
     <div class="action-btn${isSaved ? ' saved' : ''}" id="save-${safeId}" onclick="toggleSave('${safeId}')" title="Save">
-      <div class="action-icon-wrap"><span class="material-symbols-rounded save-icon">bookmark</span></div>
+      <div class="action-icon-wrap"><span class="material-symbols-rounded save-icon">bookmark_save</span></div>
       <div class="action-count" id="svc-${safeId}">${fmtC(v.saves || 0)}</div>
     </div>
     <div class="action-btn" onclick="openShare('${safeId}')" title="Share">
