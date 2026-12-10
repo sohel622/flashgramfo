@@ -7767,7 +7767,7 @@ function bootstrapAuthenticatedSession(user, force) {
       closeAuthPage();
 
       await Promise.allSettled([
-        loadUserProfileFromSupabase(uid),
+        loadUserProfileFromSupabase(uid).then(() => loadSavedPostsFromSupabase(uid)),
         refreshBanState(),
         loadFollowedUserIds().then(() => loadStoryBar()),
         loadCreatorsFromSupabase(),
@@ -13746,6 +13746,74 @@ async function toggleSave(id) {
   showToast(on ? 'Video saved to your profile 🔖' : 'Removed from saved');
   try { await dbPut('profile', { key: 'saved', val: profile.saved.slice() }); } catch(e){}
   renderProfileGrid();
+  syncSavedPostToSupabase(id, on);
+}
+
+// ── Permanent Saved posts (public.saved_posts) ─────────────
+// Signed-in users: each Save/Unsave is also written to Supabase so
+// the saved list stays on the account (any phone, after reinstall).
+// Guests and any server error keep the local-only behaviour above.
+function savedPostsUid() {
+  return (currentAuthUser && currentAuthUser.id) ? String(currentAuthUser.id) : '';
+}
+
+async function syncSavedPostToSupabase(id, on) {
+  const uid = savedPostsUid();
+  if (!uid || !supabaseClient || id == null) return;
+  const pid = String(id);
+  try {
+    if (on) {
+      const { error } = await supabaseClient.from('saved_posts')
+        .upsert({ user_id: uid, post_id: pid }, { onConflict: 'user_id,post_id', ignoreDuplicates: true });
+      if (error) console.warn('saved_posts save note:', error.message || error);
+    } else {
+      const { error } = await supabaseClient.from('saved_posts')
+        .delete().eq('user_id', uid).eq('post_id', pid);
+      if (error) console.warn('saved_posts remove note:', error.message || error);
+    }
+  } catch (e) { console.warn('saved_posts sync note:', e); }
+}
+
+async function loadSavedPostsFromSupabase(uid) {
+  uid = String(uid || savedPostsUid() || '');
+  if (!uid || !supabaseClient) return;
+  try {
+    const { data, error } = await supabaseClient.from('saved_posts')
+      .select('post_id, created_at').eq('user_id', uid)
+      .order('created_at', { ascending: true }).limit(2000);
+    if (error) { console.warn('saved_posts load note:', error.message || error); return; }
+    if (savedPostsUid() !== uid) return;
+    const serverIds = (data || []).map(r => String(r.post_id));
+    const local = Array.isArray(profile.saved) ? profile.saved.map(String) : [];
+    // First sync for this account on this phone: upload saves made
+    // before this update so they are not lost.
+    const flagKey = 'rf_saved_synced_' + uid;
+    let firstSync = false;
+    try { firstSync = !localStorage.getItem(flagKey); } catch (_) {}
+    const merged = serverIds.slice();
+    if (firstSync) {
+      const missing = local.filter(x => !serverIds.includes(x));
+      if (missing.length) {
+        const { error: upErr } = await supabaseClient.from('saved_posts')
+          .upsert(missing.map(pid => ({ user_id: uid, post_id: pid })), { onConflict: 'user_id,post_id', ignoreDuplicates: true });
+        if (upErr) { console.warn('saved_posts upload note:', upErr.message || upErr); return; }
+        missing.forEach(x => merged.push(x));
+      }
+      try { localStorage.setItem(flagKey, '1'); } catch (_) {}
+    }
+    profile.saved = merged;
+    try { await dbPut('profile', { key: 'saved', val: profile.saved.slice() }); } catch (_) {}
+    document.querySelectorAll('[id^="save-"], [id^="hsave-"]').forEach(el => {
+      const vid = el.id.replace(/^h?save-/, '');
+      const isOn = merged.includes(vid);
+      el.classList.toggle('saved', isOn);
+      if (el.id.indexOf('save-') === 0) {
+        const countEl = document.getElementById('sc-' + vid);
+        if (countEl) countEl.textContent = isOn ? 'Saved' : 'Save';
+      }
+    });
+    renderProfileGrid();
+  } catch (e) { console.warn('saved_posts load note:', e); }
 }
 
 function toggleMute() {
@@ -16544,6 +16612,7 @@ async function sendSharedVideoToSelectedFriend() {
     });
     if (!ok) return false;
 
+    recordSharedPostToSupabase(friendId, v.id, note);
     recordFeedEvent('share', v);
     v.shares = (v.shares || 0) + 1;
     const shc = document.getElementById('shc-' + v.id);
@@ -16562,6 +16631,22 @@ async function sendSharedVideoToSelectedFriend() {
     shareDmSendingInFlight = false;
     updateShareDmComposeUI();
   }
+}
+
+// ── Permanent Shared posts (public.shared_posts) ───────────
+// After a video is sent to a friend in chat, keep a permanent record
+// (sender -> receiver, post) on the server. Best effort: never blocks
+// or fails the share itself.
+function recordSharedPostToSupabase(receiverId, postId, note) {
+  try {
+    const me = (currentAuthUser && currentAuthUser.id) ? String(currentAuthUser.id) : '';
+    const to = String(receiverId || '');
+    if (!me || !to || postId == null || !supabaseClient) return;
+    supabaseClient.from('shared_posts')
+      .insert({ sender_id: me, receiver_id: to, post_id: String(postId), note: note ? String(note) : null })
+      .then(({ error }) => { if (error) console.warn('shared_posts note:', error.message || error); })
+      .catch(e => console.warn('shared_posts note:', e));
+  } catch (e) { console.warn('shared_posts note:', e); }
 }
 
 function resumeActiveHomeTheatreVideo() {
@@ -22808,6 +22893,7 @@ async function deleteVideo(id) {
   if ((profile.saved || []).includes(id)) {
     profile.saved = profile.saved.filter(x => x !== id);
     try { await dbPut('profile', { key: 'saved', val: profile.saved.slice() }); } catch(e){}
+    syncSavedPostToSupabase(id, false);
   }
   if (deleted && isMyVideo(deleted)) {
     profileStats.posts = Math.max(0, (profileStats.posts ?? 1) - 1);

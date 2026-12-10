@@ -1923,3 +1923,71 @@ BEGIN
   END IF;
 END $$;
 
+
+-- ========================================================
+-- 17) PERMANENT SAVED POSTS + SHARED POSTS
+-- saved_posts : the bookmark (Save) button, kept on the account
+--               so saved videos survive reinstall / new phone.
+-- shared_posts: a permanent record each time a video is sent
+--               to a friend in chat (sender -> receiver).
+-- Only post ids are stored (posts.id is TEXT); video files are
+-- not copied, so no storage bucket is needed.
+-- Safe to run more than once.
+-- ========================================================
+CREATE TABLE IF NOT EXISTS public.saved_posts (
+  user_id    UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  post_id    TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS idx_saved_posts_user_created ON public.saved_posts (user_id, created_at DESC);
+
+ALTER TABLE public.saved_posts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users read own saved posts" ON public.saved_posts;
+CREATE POLICY "Users read own saved posts"
+  ON public.saved_posts FOR SELECT TO authenticated
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users save posts for themselves" ON public.saved_posts;
+CREATE POLICY "Users save posts for themselves"
+  ON public.saved_posts FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users remove own saved posts" ON public.saved_posts;
+CREATE POLICY "Users remove own saved posts"
+  ON public.saved_posts FOR DELETE TO authenticated
+  USING (auth.uid() = user_id);
+
+GRANT SELECT, INSERT, DELETE ON public.saved_posts TO authenticated;
+
+CREATE TABLE IF NOT EXISTS public.shared_posts (
+  id          BIGSERIAL PRIMARY KEY,
+  sender_id   UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  receiver_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  post_id     TEXT NOT NULL,
+  note        TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_shared_posts_receiver ON public.shared_posts (receiver_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_shared_posts_sender   ON public.shared_posts (sender_id, created_at DESC);
+
+ALTER TABLE public.shared_posts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users send shares as themselves" ON public.shared_posts;
+CREATE POLICY "Users send shares as themselves"
+  ON public.shared_posts FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = sender_id);
+
+DROP POLICY IF EXISTS "Sender and receiver read shares" ON public.shared_posts;
+CREATE POLICY "Sender and receiver read shares"
+  ON public.shared_posts FOR SELECT TO authenticated
+  USING (auth.uid() = sender_id OR auth.uid() = receiver_id);
+
+DROP POLICY IF EXISTS "Sender or receiver delete shares" ON public.shared_posts;
+CREATE POLICY "Sender or receiver delete shares"
+  ON public.shared_posts FOR DELETE TO authenticated
+  USING (auth.uid() = sender_id OR auth.uid() = receiver_id);
+
+GRANT SELECT, INSERT, DELETE ON public.shared_posts TO authenticated;
+GRANT USAGE, SELECT ON SEQUENCE public.shared_posts_id_seq TO authenticated;
