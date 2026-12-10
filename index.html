@@ -954,9 +954,30 @@
     .action-icon-wrap .material-symbols-rounded.ig-ic { font-size: 30px; color: #fff; }
     .action-icon-wrap .material-symbols-rounded.ig-ic.save-icon { font-size: 28px; }
     .ig-ic svg { stroke-width: 2.2; }
-    .reposted .repost-icon svg { stroke-width: 3; }
+    .rp-tick { display: none; }
+    .reposted .rp-tick { display: inline; }
+    .reposted .rp-base { display: none; }
     .home-post-act svg, .ht-act svg { stroke-width: 2.1; }
-    .home-post-act.reposted svg, .ht-act.reposted svg { stroke-width: 3; }
+    /* Floating 'reposted by people you follow' bubble on a reel */
+    .rp-slot { pointer-events: auto; align-self: flex-start; }
+    .rp-float { display: inline-flex; flex-direction: column; align-items: flex-start; margin-bottom: 10px; cursor: pointer; }
+    .rp-say { background: rgba(30,30,30,.85); color: #fff; font-size: 14px; font-weight: 500; padding: 7px 12px; border-radius: 14px; position: relative; margin-bottom: 8px; white-space: nowrap; text-shadow: none; }
+    .rp-say::after { content: ''; position: absolute; left: 18px; bottom: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(30,30,30,.85); }
+    .rp-avs { display: flex; align-items: center; position: relative; padding-right: 6px; }
+    .rp-av { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.35); position: relative; }
+    .rp-av + .rp-av { margin-left: -14px; }
+    .rp-badge { position: absolute; right: 0; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #7c3aed, #a855f7); display: flex; align-items: center; justify-content: center; z-index: 5; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+    #reposters-sheet { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 9000; display: flex; align-items: flex-end; justify-content: center; }
+    #reposters-sheet .rps-card { width: 100%; max-width: 520px; max-height: 70vh; overflow-y: auto; background: var(--bg, #111); color: var(--fg, #fff); border-radius: 18px 18px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+    #reposters-sheet .rps-handlebar { width: 40px; height: 4px; border-radius: 2px; background: rgba(128,128,128,.5); margin: 4px auto 10px; }
+    #reposters-sheet .rps-title { font-weight: 700; font-size: 16px; text-align: center; margin-bottom: 10px; }
+    #reposters-sheet .rps-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
+    #reposters-sheet .rps-name { font-weight: 600; font-size: 15px; }
+    #reposters-sheet .rps-handle { font-size: 13px; opacity: .65; }
+    #circle-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #fff; text-align: center; padding: 24px; z-index: 5; }
+    #circle-empty[hidden] { display: none; }
+    #circle-empty .circle-empty-ic { opacity: .8; }
+    #circle-empty .circle-empty-title { font-size: 16px; font-weight: 600; max-width: 280px; }
     .saved .save-icon { color: #fff !important; }
     .saved .save-icon svg { fill: #fff !important; }
     @keyframes heartPop { 0%{transform:scale(1)} 40%{transform:scale(1.4)} 70%{transform:scale(.9)} 100%{transform:scale(1)} }
@@ -5503,11 +5524,8 @@
     <span class="material-symbols-rounded">search</span>
   </div>
   <div class="topbar-tabs">
-    <div class="topbar-tab" id="tab-following" onclick="switchFeedTab('following')">Following</div>
+    <div class="topbar-tab" id="tab-following" onclick="switchFeedTab('following')">Circle</div>
     <div class="topbar-tab active" id="tab-foryou" onclick="switchFeedTab('foryou')">For You</div>
-  </div>
-  <div class="topbar-search-btn" onclick="toggleMute()" title="Sound">
-    <span class="material-symbols-rounded" id="top-sound-icon">volume_off</span>
   </div>
 </div>
 
@@ -6538,7 +6556,7 @@ const P={
   bookmark_save:'<path d="M19 20.5V6.5A3.5 3.5 0 0 0 15.5 3h-7A3.5 3.5 0 0 0 5 6.5v14l7-6.3z"/>',
   ig_heart:'<path d="M16.8 3.5c-2 0-3.6 1.1-4.8 2.9C10.8 4.6 9.2 3.5 7.2 3.5 4.3 3.5 2 5.9 2 8.9c0 5.3 7.4 10.4 9.3 11.6.4.3 1 .3 1.4 0C14.6 19.3 22 14.2 22 8.9c0-3-2.3-5.4-5.2-5.4z"/>',
   ig_comment:'<path d="M19.6 16.2A9 9 0 1 0 16.2 19.6L21 21z"/>',
-  ig_repost:'<path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/>',
+  ig_repost:'<g class="rp-base"><path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/></g><g class="rp-tick"><path d="M4 12V8a3.5 3.5 0 0 1 3.5-3.5H19"/><path d="M16 1.5l3 3-3 3"/><path d="M20 12v4a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8 22.5l-3-3 3-3"/><path d="M8.8 12.3l2.2 2.2 4.2-4.5"/></g>',
   ig_send:'<path d="M21.5 3.5H3l6.4 6.7 2.6 10.3z"/><path d="M9.4 10.2 15.6 6.6"/>',
   check:'<path d="M5 13l4 4L19 7"/>',
   content_copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
@@ -6911,9 +6929,9 @@ let activeIdx = -1;
 // back into full view resumes exactly that video, from the same spot.
 let midScrollPaused = false;
 let currentFeedTab = 'foryou';
-window._muted = true; // Muted by default: a video plays silent until
-// the user turns sound on (top-bar button, more menu, or M key).
-// The song never starts on its own — not on open, not on scroll.
+window._muted = false; // Sound ON by default. If the browser blocks
+// sound before the first touch, the video plays muted and gets its sound
+// on the first tap (see setActive). Mute is still in the more menu / M key.
 let customUploadedThumbBlob = null;
 
 // Dynamic creators list fetched from Supabase profiles table
@@ -7033,7 +7051,7 @@ function hydrateProfileFromLocalCache() {
 
 function saveFeedPostsCache(list) {
   try {
-    const source = Array.isArray(list) ? list : videos;
+    const source = (typeof circleMaster !== 'undefined' && circleMaster) ? rfAllVideos() : (Array.isArray(list) ? list : videos);
     const compact = source
       .filter(v => v && v.videoUrl && String(v.videoUrl).indexOf('blob:') !== 0)
       .slice(0, 20)
@@ -10819,6 +10837,7 @@ async function handleBannedLogout() {
   currentAuthUser = null;
   clearLocalSavedPosts();
   clearLocalReposts();
+  clearCircleData();
   latestBanProfileRow = null;
   if (typeof profile !== 'undefined' && profile) {
     profile.id = null;
@@ -11604,6 +11623,7 @@ async function handleSignOut() {
   currentAuthUser = null;
   clearLocalSavedPosts();
   clearLocalReposts();
+  clearCircleData();
   profile.id = null;
   profile.name = 'Sign In';
   profile.handle = 'user';
@@ -11674,7 +11694,7 @@ function renderProfileGrid() {
   let list = [];
   if (currentProfileTab === 'videos') {
     // My videos only: every user's uploads used to show up here.
-    list = videos.filter(v => isMyVideo(v));
+    list = rfAllVideos().filter(v => isMyVideo(v));
     if (!list.length) {
       if (isLoadingProfileVideos) {
         const skGrid = document.createElement('div');
@@ -11699,7 +11719,7 @@ function renderProfileGrid() {
       return;
     }
   } else if (currentProfileTab === 'liked') {
-    list = videos.filter(v => v.liked);
+    list = rfAllVideos().filter(v => v.liked);
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'profile-empty';
@@ -11712,7 +11732,7 @@ function renderProfileGrid() {
       return;
     }
   } else if (currentProfileTab === 'private') {
-    list = videos.filter(v => (profile.saved || []).includes(v.id));
+    list = rfAllVideos().filter(v => (profile.saved || []).includes(v.id));
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'profile-empty';
@@ -11725,7 +11745,7 @@ function renderProfileGrid() {
       return;
     }
   } else if (currentProfileTab === 'reposts') {
-    list = videos.filter(v => v && isReposted(v.id));
+    list = rfAllVideos().filter(v => v && isReposted(v.id));
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'profile-empty';
@@ -12519,6 +12539,7 @@ function isMyVideo(v) {
 // BEFORE the reorder — reading videos[activeIdx] after the reorder
 // would point at a different video, since the indices have shifted.
 function rebuildFeedPreservingPosition(keepId) {
+  if (typeof circleFilterInPlace === 'function') circleFilterInPlace();
   videos = dedupeVideosByUrl(videos);
   const currentId = keepId || (activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null);
   if (!currentId) { buildFeed(0); return; }
@@ -13550,6 +13571,7 @@ function makeInfo(v) {
   const safeUser = escapeHtml(v.username || 'user');
   const safeTime = (v.created_at || v.ts) ? escapeHtml(formatRelativeTime(v.created_at || v.ts)) : '';
   wrap.innerHTML = `
+    <div class="rp-slot" data-rp-id="${escapeHtml(String(v.id))}">${repostBubbleHTML(v.id)}</div>
     <div class="author-row" data-author-uid="${escapeHtml(String(v.user_id || ''))}">
       ${avatarHTML(v.user_id, v.userDisplayName || v.username, authorAvatarUrl, 28)}
       <span class="author-name">@${safeUser}</span>${verifiedBadgeSlotHTML(v.user_id, isUserVerified(v.user_id) || isHandleVerified(v.username), v.username)}${dispHtml}
@@ -13888,6 +13910,246 @@ async function fetchRepostIdsForUser(uid) {
     return (data || []).map(r => String(r.post_id));
   } catch (e) { console.warn('reposts read note:', e); return []; }
 }
+
+// ── Circle mode + reposts by people I follow ──
+// circleReposters: post id -> [{ uid, ts }] for reposts made by the
+// accounts I follow (newest first). Shown as the floating avatar
+// bubble on Reels, and used by Circle mode (Following tab renamed).
+var circleReposters = new Map();
+var circleRepostUid = null;
+var circleMode = false;
+var circleMaster = null;      // the full For You list while Circle is showing
+var circleForYouId = null;    // the For You video to come back to
+var circleBuildSeq = 0;
+function rfAllVideos() {
+  if (!circleMaster) return videos;
+  const seen = new Set(circleMaster.map(v => v && String(v.id)));
+  return circleMaster.concat(videos.filter(v => v && !seen.has(String(v.id))));
+}
+function isCircleVideo(v) {
+  if (!v) return false;
+  const uid = String(v.user_id || '').toLowerCase();
+  return (uid && followedUserIds.has(uid)) || circleReposters.has(String(v.id));
+}
+function circleActivityTs(v) {
+  const r = circleReposters.get(String(v.id));
+  return Math.max(v.ts || 0, r && r[0] ? r[0].ts : 0);
+}
+function clearCircleData() {
+  circleReposters = new Map();
+  circleRepostUid = null;
+  if (circleMode) switchFeedTab('foryou', { silent: true });
+  refreshRepostBubbles();
+}
+async function fetchPostsAsVideos(builder) {
+  try {
+    const { data, error } = await builder;
+    if (error || !Array.isArray(data)) return [];
+    const rows = data.filter(p => p && p.video_url);
+    await loadAuthorProfiles(rows.map(p => p.user_id)).catch(() => {});
+    const myId = currentAuthUser ? String(currentAuthUser.id).toLowerCase() : null;
+    return rows.map(p => mapPostToVideo(p, myId));
+  } catch (_) { return []; }
+}
+// Load reposts made by people I follow, then show bubbles and put those
+// videos into my feed (near the top) if they are not loaded yet.
+async function loadCircleReposts(attempt) {
+  attempt = attempt || 0;
+  const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id) : '';
+  if (!me || !supabaseClient || supabaseClient.isLocalAdapter) return;
+  const ids = [...followedUserIds];
+  if (!ids.length) { circleReposters = new Map(); circleRepostUid = me; refreshRepostBubbles(); return; }
+  try {
+    const { data, error } = await supabaseClient.from('reposts')
+      .select('user_id, post_id, created_at').in('user_id', ids)
+      .order('created_at', { ascending: false }).limit(500);
+    if (error) { console.warn('circle reposts note:', error.message || error); return; }
+    if (!currentAuthUser || String(currentAuthUser.id) !== me) return;
+    const map = new Map();
+    (data || []).forEach(r => {
+      const pid = String(r.post_id), uid = String(r.user_id).toLowerCase();
+      if (!map.has(pid)) map.set(pid, []);
+      const arr = map.get(pid);
+      if (!arr.some(x => x.uid === uid)) arr.push({ uid: uid, ts: r.created_at ? new Date(r.created_at).getTime() : 0 });
+    });
+    circleReposters = map;
+    circleRepostUid = me;
+    const uids = new Set();
+    map.forEach(arr => arr.slice(0, 3).forEach(x => uids.add(x.uid)));
+    await loadAuthorProfiles([...uids]).catch(() => {});
+    refreshRepostBubbles();
+    // Reposted videos that are not in my feed yet: fetch and insert.
+    if (!videos.length && !circleMaster) {
+      if (attempt < 3) setTimeout(() => loadCircleReposts(attempt + 1), 4000);
+      return;
+    }
+    const have = new Set(rfAllVideos().map(v => v && String(v.id)));
+    const missing = [...map.keys()].filter(pid => !have.has(pid) && isSupabasePostId(pid)).slice(0, 30);
+    if (!missing.length) return;
+    const fresh = await fetchPostsAsVideos(supabaseClient.from('posts').select('*').in('id', missing));
+    if (!fresh.length || !currentAuthUser || String(currentAuthUser.id) !== me) return;
+    const have2 = new Set(rfAllVideos().map(v => v && String(v.id)));
+    const add = fresh.filter(v => !have2.has(String(v.id)));
+    if (!add.length) return;
+    if (circleMode && circleMaster) {
+      circleMaster = circleMaster.concat(add);
+      const keep = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
+      videos = videos.concat(add).sort((a, b) => circleActivityTs(b) - circleActivityTs(a));
+      rebuildFeedPreservingPosition(keep);
+    } else {
+      const keep = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
+      const at = Math.max(0, activeIdx + 1);
+      videos.splice(Math.min(at, videos.length), 0, ...add);
+      rebuildFeedPreservingPosition(keep);
+    }
+  } catch (e) { console.warn('circle reposts note:', e && e.message); }
+}
+// ── Floating reposter bubble (bottom-left of a reel) ──
+var RP_SAY = ['Tag a friend…', 'Drop an emoji…'];
+var rpSayIdx = 0;
+function repostBubbleHTML(postId) {
+  const list = circleReposters.get(String(postId));
+  if (!list || !list.length || !currentAuthUser) return '';
+  const pid = escapeHtml(String(postId));
+  const avs = list.slice(0, 3).map((x, k) => {
+    const a = authorProfileFor(x.uid) || {};
+    const name = a.display_name || a.username || '';
+    return '<span class="rp-av" style="z-index:' + (3 - k) + '">' + avatarHTML(x.uid, name, a.avatar_url || '', 44) + '</span>';
+  }).join('');
+  return '<div class="rp-float" onclick="event.stopPropagation();openRepostersSheet(\'' + pid + '\')">'
+    + '<div class="rp-say">' + RP_SAY[rpSayIdx % RP_SAY.length] + '</div>'
+    + '<div class="rp-avs">' + avs
+    + '<span class="rp-badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/></svg></span>'
+    + '</div></div>';
+}
+function refreshRepostBubbles() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('.rp-slot').forEach(slot => {
+    slot.innerHTML = repostBubbleHTML(slot.getAttribute('data-rp-id'));
+  });
+}
+setInterval(() => {
+  const els = document.querySelectorAll('.rp-say');
+  if (!els.length) return;
+  rpSayIdx++;
+  els.forEach(el => { el.textContent = RP_SAY[rpSayIdx % RP_SAY.length]; });
+}, 4000);
+function openRepostersSheet(postId) {
+  const list = circleReposters.get(String(postId)) || [];
+  if (!list.length) return;
+  closeRepostersSheet();
+  const ov = document.createElement('div');
+  ov.id = 'reposters-sheet';
+  ov.onclick = (e) => { if (e.target === ov) closeRepostersSheet(); };
+  const rows = list.map(x => {
+    const a = authorProfileFor(x.uid) || {};
+    const name = a.display_name || a.username || authorFallbackHandle(x.uid);
+    const handle = a.username ? '@' + a.username : '';
+    return '<div class="rps-row" onclick="closeRepostersSheet();openOtherUserProfile(\'' + escapeHtml(x.uid) + '\')">'
+      + avatarHTML(x.uid, name, a.avatar_url || '', 40)
+      + '<div class="rps-txt"><div class="rps-name">' + escapeHtml(name) + '</div><div class="rps-handle">' + escapeHtml(handle) + '</div></div></div>';
+  }).join('');
+  ov.innerHTML = '<div class="rps-card"><div class="rps-handlebar"></div><div class="rps-title">Reposted by</div>' + rows + '</div>';
+  document.body.appendChild(ov);
+}
+function closeRepostersSheet() {
+  const el = document.getElementById('reposters-sheet');
+  if (el) el.remove();
+}
+// ── Circle mode: only videos of people I follow (+ their reposts) ──
+function showCircleEmpty(show, guest) {
+  let el = document.getElementById('circle-empty');
+  if (!show) { if (el) el.hidden = true; return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'circle-empty';
+    const pf = document.getElementById('page-feed');
+    if (pf) pf.appendChild(el);
+  }
+  el.innerHTML = '<div class="circle-empty-ic"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.3-2.2 3.2-3.3 5.5-3.3s4.2 1.1 5.5 3.3"/></svg></div>'
+    + '<div class="circle-empty-title">' + (guest ? 'Sign in to use Circle' : 'Follow people to see their videos in Circle') + '</div>';
+  el.onclick = guest ? () => { if (typeof openAuthModal === 'function') openAuthModal(); } : null;
+  el.hidden = false;
+  if (emptyEl) emptyEl.hidden = true;
+}
+async function enterCircleMode() {
+  const seq = ++circleBuildSeq;
+  if (!circleMaster) {
+    circleForYouId = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
+    circleMaster = videos.slice();
+  }
+  circleMode = true;
+  const guest = !currentAuthUser || !currentAuthUser.id;
+  const build = () => {
+    const list = rfAllVideos().filter(isCircleVideo).sort((a, b) => circleActivityTs(b) - circleActivityTs(a));
+    videos = list;
+    pauseAllFeedVideos();
+    activeIdx = -1;
+    buildFeed(0);
+    try { feedEl.scrollTop = 0; } catch (_) {}
+    showCircleEmpty(!list.length, guest);
+  };
+  build();
+  if (guest || !followedUserIds.size || !supabaseClient || supabaseClient.isLocalAdapter) return;
+  // Fetch every followed user's videos (newest first), not just loaded ones.
+  const fresh = await fetchPostsAsVideos(supabaseClient.from('posts').select('*')
+    .in('user_id', [...followedUserIds]).order('created_at', { ascending: false }).limit(300));
+  if (seq !== circleBuildSeq || !circleMode) return;
+  const have = new Set(rfAllVideos().map(v => v && String(v.id)));
+  const add = fresh.filter(v => !have.has(String(v.id)));
+  if (!add.length) return;
+  circleMaster = circleMaster.concat(add);
+  const keep = activeIdx >= 0 && videos[activeIdx] ? videos[activeIdx].id : null;
+  videos = rfAllVideos().filter(isCircleVideo).sort((a, b) => circleActivityTs(b) - circleActivityTs(a));
+  showCircleEmpty(!videos.length, false);
+  rebuildFeedPreservingPosition(keep);
+}
+function exitCircleMode() {
+  circleBuildSeq++;
+  circleMode = false;
+  showCircleEmpty(false);
+  if (!circleMaster) return false;
+  const master = rfAllVideos();
+  circleMaster = null;
+  videos = master;
+  pauseAllFeedVideos();
+  activeIdx = -1;
+  const idx = circleForYouId ? videos.findIndex(v => v && v.id === circleForYouId) : -1;
+  buildFeed(idx >= 0 ? idx : 0);
+  return true;
+}
+// Keep only Circle videos in the Circle feed when other code merges
+// new posts in; the rest go back to the For You list.
+function circleFilterInPlace() {
+  if (!circleMode || !circleMaster) return;
+  const seen = new Set(circleMaster.map(v => v && String(v.id)));
+  videos.forEach(v => { if (v && !seen.has(String(v.id))) { circleMaster.push(v); seen.add(String(v.id)); } });
+  videos = videos.filter(isCircleVideo);
+}
+// ── Shake the phone: For You <-> Circle ──
+(function setupCircleShake() {
+  if (typeof window === 'undefined') return;
+  let last = 0, prev = null;
+  window.addEventListener('devicemotion', (e) => {
+    if (!isFeedPageVisible()) return;
+    if (document.querySelector('[id$="-modal"].open, [id$="-sheet"].open, #reposters-sheet')) return;
+    let mag = 0;
+    const a = e.acceleration;
+    if (a && a.x != null) {
+      mag = Math.sqrt((a.x || 0) * (a.x || 0) + (a.y || 0) * (a.y || 0) + (a.z || 0) * (a.z || 0));
+    } else if (e.accelerationIncludingGravity) {
+      const g = e.accelerationIncludingGravity;
+      if (prev) mag = Math.abs((g.x || 0) - prev.x) + Math.abs((g.y || 0) - prev.y) + Math.abs((g.z || 0) - prev.z);
+      prev = { x: g.x || 0, y: g.y || 0, z: g.z || 0 };
+    }
+    if (mag < 15) return;
+    const now = Date.now();
+    if (now - last < 1500) return;
+    last = now;
+    try { if (navigator.vibrate) navigator.vibrate(40); } catch (_) {}
+    switchFeedTab(currentFeedTab === 'following' ? 'foryou' : 'following');
+  });
+})();
 
 async function toggleSave(id) {
   if (!profile.saved) profile.saved = [];
@@ -17049,6 +17311,7 @@ async function loadFollowedUserIds() {
     (data || []).forEach(r => { if (r && r.following_id) followedUserIds.add(String(r.following_id).toLowerCase()); });
     syncFollowButtons();
     scheduleStoryBarRefresh(); // story bar follows the same follow list
+    if (typeof loadCircleReposts === 'function') loadCircleReposts();
     if (typeof loadFollowedFriendsForMessages === 'function' && currentInboxTab === 'messages') {
       loadFollowedFriendsForMessages(true);
     }
@@ -17297,7 +17560,7 @@ function renderDiscover() {
   const body = document.getElementById('discover-body');
   body.innerHTML = '';
 
-  const filtered = videos.filter(v => {
+  const filtered = rfAllVideos().filter(v => {
     if (!q) return true;
     const str = ((v.caption || '') + ' ' + (v.hashtags || []).join(' ') + ' ' + (v.username || '')).toLowerCase();
     return str.includes(q);
@@ -17833,7 +18096,7 @@ async function openOtherUserProfile(uid, handleHint) {
         followingCount = countOf(followingRes);
       }
     } else if (resolvedUid || cleanHandle) {
-      userPosts = videos.filter(v => (resolvedUid && String(v.user_id || '').toLowerCase() === String(resolvedUid).toLowerCase()) || (cleanHandle && String(v.username || '').toLowerCase() === cleanHandle.toLowerCase()));
+      userPosts = rfAllVideos().filter(v => (resolvedUid && String(v.user_id || '').toLowerCase() === String(resolvedUid).toLowerCase()) || (cleanHandle && String(v.username || '').toLowerCase() === cleanHandle.toLowerCase()));
       likesCount = userPosts.reduce((sum, p) => sum + (p.likes || 0), 0);
     }
 
@@ -19888,7 +20151,7 @@ const LUCIDE_ICONS = {
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
   'ig-heart': '<path d="M16.8 3.5c-2 0-3.6 1.1-4.8 2.9C10.8 4.6 9.2 3.5 7.2 3.5 4.3 3.5 2 5.9 2 8.9c0 5.3 7.4 10.4 9.3 11.6.4.3 1 .3 1.4 0C14.6 19.3 22 14.2 22 8.9c0-3-2.3-5.4-5.2-5.4z"/>',
   'ig-comment': '<path d="M19.6 16.2A9 9 0 1 0 16.2 19.6L21 21z"/>',
-  'ig-repost': '<path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/>',
+  'ig-repost': '<g class="rp-base"><path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/></g><g class="rp-tick"><path d="M4 12V8a3.5 3.5 0 0 1 3.5-3.5H19"/><path d="M16 1.5l3 3-3 3"/><path d="M20 12v4a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8 22.5l-3-3 3-3"/><path d="M8.8 12.3l2.2 2.2 4.2-4.5"/></g>',
   'ig-send': '<path d="M21.5 3.5H3l6.4 6.7 2.6 10.3z"/><path d="M9.4 10.2 15.6 6.6"/>',
   'ig-save': '<path d="M19 20.5V6.5A3.5 3.5 0 0 0 15.5 3h-7A3.5 3.5 0 0 0 5 6.5v14l7-6.3z"/>',
   'more-horizontal': '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
@@ -22832,15 +23095,18 @@ function openInFeed(idxOrId, postIdOpt) {
   setActive(targetIdx);
 }
 
-function switchFeedTab(tab) {
+function switchFeedTab(tab, opts) {
+  opts = opts || {};
   currentFeedTab = tab;
   document.getElementById('tab-following').classList.toggle('active', tab === 'following');
   document.getElementById('tab-foryou').classList.toggle('active', tab === 'foryou');
   if (tab === 'following') {
-    showToast('Following feed curated for you ✨');
+    enterCircleMode();
+    if (!opts.silent) showToast('Circle');
   } else {
-    applyForYouRanking();
-    showToast('Showing For You recommendations 🔥');
+    // Coming back from Circle restores the For You feed as it was.
+    if (!exitCircleMode()) applyForYouRanking();
+    if (!opts.silent) showToast('Showing For You recommendations 🔥');
   }
 }
 
