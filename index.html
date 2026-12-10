@@ -10790,6 +10790,7 @@ async function handleBannedLogout() {
   activeSessionBootstrapPromise = null;
   lastSessionBootstrapAt = 0;
   currentAuthUser = null;
+  clearLocalSavedPosts();
   latestBanProfileRow = null;
   if (typeof profile !== 'undefined' && profile) {
     profile.id = null;
@@ -11573,6 +11574,7 @@ async function handleSignOut() {
   activeSessionBootstrapPromise = null;
   lastSessionBootstrapAt = 0;
   currentAuthUser = null;
+  clearLocalSavedPosts();
   profile.id = null;
   profile.name = 'Sign In';
   profile.handle = 'user';
@@ -13774,9 +13776,24 @@ async function syncSavedPostToSupabase(id, on) {
   } catch (e) { console.warn('saved_posts sync note:', e); }
 }
 
+function clearLocalSavedPosts() {
+  if (typeof profile === 'undefined' || !profile) return;
+  profile.saved = [];
+  try { Promise.resolve(dbPut('profile', { key: 'saved', val: [] })).catch(() => {}); } catch (_) {}
+  document.querySelectorAll('[id^="save-"], [id^="hsave-"]').forEach(el => {
+    el.classList.remove('saved');
+    if (el.id.indexOf('save-') === 0) {
+      const countEl = document.getElementById('sc-' + el.id.replace(/^save-/, ''));
+      if (countEl) countEl.textContent = 'Save';
+    }
+  });
+  try { renderProfileGrid(); } catch (_) {}
+}
+
 async function loadSavedPostsFromSupabase(uid) {
   uid = String(uid || savedPostsUid() || '');
   if (!uid || !supabaseClient) return;
+  clearLocalSavedPosts();
   try {
     const { data, error } = await supabaseClient.from('saved_posts')
       .select('post_id, created_at').eq('user_id', uid)
@@ -13784,23 +13801,9 @@ async function loadSavedPostsFromSupabase(uid) {
     if (error) { console.warn('saved_posts load note:', error.message || error); return; }
     if (savedPostsUid() !== uid) return;
     const serverIds = (data || []).map(r => String(r.post_id));
-    const local = Array.isArray(profile.saved) ? profile.saved.map(String) : [];
-    // First sync for this account on this phone: upload saves made
-    // before this update so they are not lost.
-    const flagKey = 'rf_saved_synced_' + uid;
-    let firstSync = false;
-    try { firstSync = !localStorage.getItem(flagKey); } catch (_) {}
+    // Each account has its own saved list: use only this account's
+    // server rows, never saves left on the phone by another account.
     const merged = serverIds.slice();
-    if (firstSync) {
-      const missing = local.filter(x => !serverIds.includes(x));
-      if (missing.length) {
-        const { error: upErr } = await supabaseClient.from('saved_posts')
-          .upsert(missing.map(pid => ({ user_id: uid, post_id: pid })), { onConflict: 'user_id,post_id', ignoreDuplicates: true });
-        if (upErr) { console.warn('saved_posts upload note:', upErr.message || upErr); return; }
-        missing.forEach(x => merged.push(x));
-      }
-      try { localStorage.setItem(flagKey, '1'); } catch (_) {}
-    }
     profile.saved = merged;
     try { await dbPut('profile', { key: 'saved', val: profile.saved.slice() }); } catch (_) {}
     document.querySelectorAll('[id^="save-"], [id^="hsave-"]').forEach(el => {
