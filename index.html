@@ -958,22 +958,32 @@
     .reposted .rp-tick { display: inline; }
     .reposted .rp-base { display: none; }
     .home-post-act svg, .ht-act svg { stroke-width: 2.1; }
-    /* Floating 'reposted by people you follow' bubble on a reel */
+    /* Floating repost indicator (bottom-left of a reel): circular avatars + badge + count + optional note */
     .rp-slot { pointer-events: auto; align-self: flex-start; }
     .rp-float { display: inline-flex; flex-direction: column; align-items: flex-start; margin-bottom: 10px; cursor: pointer; }
-    .rp-say { background: rgba(30,30,30,.85); color: #fff; font-size: 14px; font-weight: 500; padding: 7px 12px; border-radius: 14px; position: relative; margin-bottom: 8px; white-space: nowrap; text-shadow: none; }
-    .rp-say::after { content: ''; position: absolute; left: 18px; bottom: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(30,30,30,.85); }
-    .rp-avs { display: flex; align-items: center; position: relative; padding-right: 6px; }
-    .rp-av { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.35); position: relative; }
-    .rp-av + .rp-av { margin-left: -14px; }
-    .rp-badge { position: absolute; right: 0; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #7c3aed, #a855f7); display: flex; align-items: center; justify-content: center; z-index: 5; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-    #reposters-sheet { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 9000; display: flex; align-items: flex-end; justify-content: center; }
-    #reposters-sheet .rps-card { width: 100%; max-width: 520px; max-height: 70vh; overflow-y: auto; background: var(--bg, #111); color: var(--fg, #fff); border-radius: 18px 18px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+    .rp-say { background: rgba(24,24,28,.88); color: #fff; font-size: 13px; font-weight: 500; padding: 6px 11px; border-radius: 14px; position: relative; margin-bottom: 7px; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: none; border: 1px solid rgba(255,255,255,.12); }
+    .rp-say::after { content: ''; position: absolute; left: 14px; bottom: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: rgba(24,24,28,.88); }
+    .rp-row { display: inline-flex; align-items: center; gap: 6px; }
+    .rp-avs { display: inline-flex; align-items: center; position: relative; padding-right: 7px; }
+    .rp-av { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.45); position: relative; }
+    .rp-av + .rp-av { margin-left: -12px; }
+    .rp-badge { position: absolute; right: 0; bottom: -2px; width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #7c3aed, #a855f7); display: flex; align-items: center; justify-content: center; z-index: 5; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+    .rp-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: rgba(0,0,0,.58); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 12px; font-weight: 700; text-shadow: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    #reposters-sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 9000; display: flex; align-items: flex-end; justify-content: center; }
+    #reposters-sheet .rps-card { width: 100%; max-width: 520px; max-height: 70vh; overflow-y: auto; background: var(--bg, #111); color: var(--fg, #fff); border-radius: 18px 18px 0 0; padding: 8px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
     #reposters-sheet .rps-handlebar { width: 40px; height: 4px; border-radius: 2px; background: rgba(128,128,128,.5); margin: 4px auto 10px; }
     #reposters-sheet .rps-title { font-weight: 700; font-size: 16px; text-align: center; margin-bottom: 10px; }
+    #reposters-sheet .rps-note-box { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
+    #reposters-sheet .rps-note-input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: #fff; font-size: 13.5px; font-family: inherit; }
+    #reposters-sheet .rps-note-input::placeholder { color: rgba(255,255,255,.45); }
+    #reposters-sheet .rps-note-save { border: none; border-radius: 999px; background: #7c3aed; color: #fff; font-size: 12.5px; font-weight: 700; padding: 6px 13px; cursor: pointer; flex-shrink: 0; }
     #reposters-sheet .rps-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
+    #reposters-sheet .rps-txt { flex: 1; min-width: 0; }
     #reposters-sheet .rps-name { font-weight: 600; font-size: 15px; }
     #reposters-sheet .rps-handle { font-size: 13px; opacity: .65; }
+    #reposters-sheet .rps-row-note { font-size: 13px; color: rgba(255,255,255,.88); margin-top: 3px; word-break: break-word; }
+    #rp-quick-note-pill { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 9500; display: inline-flex; align-items: center; gap: 8px; background: rgba(22,22,26,.94); color: #fff; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.45); cursor: pointer; backdrop-filter: blur(10px); }
+    #rp-quick-note-pill .rp-qn-act { color: #c084fc; font-weight: 700; }
     #circle-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #fff; text-align: center; padding: 24px; z-index: 5; }
     #circle-empty[hidden] { display: none; }
     #circle-empty .circle-empty-ic { opacity: .8; }
@@ -4255,6 +4265,8 @@
       bottom: calc(92px + env(safe-area-inset-bottom, 0px));
       z-index: 3;
       color: #fff;
+      display: flex;
+      flex-direction: column;
     }
     .ht-user { display: flex; align-items: center; gap: 10px; }
     .ht-user .av { --av-size: 44px; }
@@ -8241,6 +8253,7 @@ async function loadUserProfileFromSupabase(userId) {
       renderProfileGrid();
       refreshAllVerifiedBadgeSlots();
       if (typeof refreshAllCreatorBadgeSlots === 'function') refreshAllCreatorBadgeSlots();
+      if (typeof refreshRepostBubbles === 'function') refreshRepostBubbles();
       loadProfileStats();
 
       // New users only: the sync JUST created this row on first login,
@@ -9832,8 +9845,9 @@ async function setAvatarInto(imgEl, placeholderEl, uid, name, url) {
 // in-memory creators list (Discover already fetched avatar_url).
 function avatarUrlForUserId(userId, handle) {
   const uid = String(userId || '');
-  if (uid && currentAuthUser && String(currentAuthUser.id) === uid) return profile.avatar_url || '';
-  if (uid && profile.id && String(profile.id) === uid) return profile.avatar_url || '';
+  const uidLow = uid.toLowerCase();
+  if (uidLow && currentAuthUser && String(currentAuthUser.id || '').toLowerCase() === uidLow) return profile.avatar_url || '';
+  if (uidLow && profile.id && String(profile.id).toLowerCase() === uidLow) return profile.avatar_url || '';
   // The author-profile cache (loaded with the posts) is the first
   // place to look for another user's avatar.
   const author = uid ? authorProfileFor(uid) : null;
@@ -13674,6 +13688,9 @@ async function loadEngagementForVideos() {
         if (isSupabasePostId(v.id)) v.comments = counts[v.id] || 0;
       });
     }
+    if (typeof loadRepostsForLoadedVideos === 'function') {
+      await loadRepostsForLoadedVideos(postIds);
+    }
   } catch (err) {
     console.warn('loadEngagementForVideos error:', err);
   }
@@ -13809,9 +13826,75 @@ function setPostCountText(prefixes, id, n) {
 
 // ── Reposts (public.reposts) ── Instagram-style repost:
 // one row per user per video; posts.reposts_count is kept by a
-// server trigger. Each account only sees its own repost state.
+// server trigger. Reads/writes existing public.reposts, profiles,
+// and followers tables only (no new tables or columns).
 var myRepostIds = new Set();
 var repostBusy = {};
+var postReposters = new Map(); // postId -> [{ uid, ts, note }]
+var detectedRepostNoteCol = undefined; // undefined = probe if needed, string = existing column, null = none
+var REPOST_NOTES_CACHE_KEY = 'reelflow_repost_notes_v1';
+var rpQuickNoteTimer = null;
+
+function repostNoteKey(postId, uid) {
+  return String(postId || '') + '::' + String(uid || '').toLowerCase();
+}
+function readRepostNotesCache() {
+  try {
+    const raw = localStorage.getItem(REPOST_NOTES_CACHE_KEY);
+    const obj = raw ? JSON.parse(raw) : null;
+    return (obj && typeof obj === 'object') ? obj : {};
+  } catch (_) { return {}; }
+}
+function getRepostNote(postId, uid) {
+  const map = readRepostNotesCache();
+  const v = map[repostNoteKey(postId, uid)];
+  return typeof v === 'string' ? v.trim().slice(0, 60) : '';
+}
+function setLocalRepostNote(postId, uid, noteText) {
+  const clean = typeof noteText === 'string' ? noteText.trim().slice(0, 60) : '';
+  const key = repostNoteKey(postId, uid);
+  try {
+    const map = readRepostNotesCache();
+    if (clean) map[key] = clean;
+    else delete map[key];
+    localStorage.setItem(REPOST_NOTES_CACHE_KEY, JSON.stringify(map));
+  } catch (_) {}
+  return clean;
+}
+function detectRepostNoteCol(rows) {
+  if (!Array.isArray(rows) || !rows.length) return;
+  const sample = rows[0];
+  if (!sample || typeof sample !== 'object') return;
+  const found = ['note', 'caption', 'text', 'message', 'comment'].find(k => k in sample);
+  detectedRepostNoteCol = found || null;
+}
+function extractRepostNoteFromRow(row) {
+  if (!row || typeof row !== 'object') return '';
+  const raw = row.note ?? row.caption ?? row.text ?? row.message ?? row.comment ?? '';
+  return typeof raw === 'string' ? raw.trim().slice(0, 60) : '';
+}
+function isCurrentUserUid(uid) {
+  const low = String(uid || '').toLowerCase();
+  if (!low) return false;
+  if (currentAuthUser && currentAuthUser.id && String(currentAuthUser.id).toLowerCase() === low) return true;
+  if (profile && profile.id && String(profile.id).toLowerCase() === low) return true;
+  return false;
+}
+function ensureCurrentUserReposterProfile() {
+  const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id).toLowerCase() : (profile && profile.id ? String(profile.id).toLowerCase() : '');
+  if (!me || typeof authorProfiles === 'undefined') return;
+  const existing = authorProfiles.get(me) || {};
+  authorProfiles.set(me, {
+    user_id: me,
+    username: (profile && profile.handle) || existing.username || authorFallbackHandle(me),
+    display_name: (profile && profile.name && profile.name !== 'Sign In' ? profile.name : '') || existing.display_name || '',
+    full_name: existing.full_name || '',
+    avatar_url: (profile && profile.avatar_url) || existing.avatar_url || '',
+    is_verified: Boolean((profile && profile.is_verified) || existing.is_verified),
+    creator_type: (profile && profile.creator_type) || existing.creator_type || null,
+    profile_color: (profile && profile.profile_color) || existing.profile_color || '#000000'
+  });
+}
 function isReposted(id) { return myRepostIds.has(String(id)); }
 function findPostForRepost(id) {
   const sid = String(id);
@@ -13820,6 +13903,70 @@ function findPostForRepost(id) {
     v = homeTheatrePosts.find(x => x && String(x.id) === sid);
   }
   return v || null;
+}
+function syncMyReposterEntry(postId, on, noteOpt) {
+  const sid = String(postId);
+  const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id).toLowerCase() : '';
+  if (!me) return;
+  ensureCurrentUserReposterProfile();
+  const now = Date.now();
+  const noteVal = on ? (noteOpt !== undefined ? setLocalRepostNote(sid, me, noteOpt) : getRepostNote(sid, me)) : '';
+  if (!on) setLocalRepostNote(sid, me, '');
+  [postReposters, circleReposters].forEach(map => {
+    if (!map) return;
+    const prev = Array.isArray(map.get(sid)) ? map.get(sid).slice() : [];
+    const filtered = prev.filter(x => String(x && x.uid || '').toLowerCase() !== me);
+    if (on) {
+      filtered.unshift({ uid: me, ts: now, note: noteVal });
+    }
+    if (filtered.length) map.set(sid, filtered);
+    else map.delete(sid);
+  });
+}
+function repostersForPost(postId) {
+  const sid = String(postId);
+  const byUid = new Map();
+  const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id).toLowerCase() : '';
+  const meReposted = me ? isReposted(sid) : false;
+
+  const ingest = (arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(x => {
+      if (!x || !x.uid) return;
+      const u = String(x.uid).toLowerCase();
+      if (me && u === me && !meReposted) return;
+      const cachedNote = getRepostNote(sid, u);
+      const note = (x.note && String(x.note).trim()) || cachedNote || '';
+      const prev = byUid.get(u);
+      if (!prev || (x.ts || 0) > (prev.ts || 0) || (!prev.note && note)) {
+        byUid.set(u, {
+          uid: u,
+          ts: Math.max(prev ? (prev.ts || 0) : 0, x.ts || 0),
+          note: note || (prev ? prev.note : '')
+        });
+      }
+    });
+  };
+  ingest(postReposters.get(sid));
+  ingest(circleReposters.get(sid));
+  if (me && meReposted) {
+    ensureCurrentUserReposterProfile();
+    const existing = byUid.get(me);
+    const localNote = getRepostNote(sid, me);
+    byUid.set(me, {
+      uid: me,
+      ts: (existing && existing.ts) || Date.now(),
+      note: localNote || (existing && existing.note) || ''
+    });
+  }
+  const list = [...byUid.values()];
+  list.sort((a, b) => {
+    const aMe = me && a.uid === me ? 2 : (typeof followedUserIds !== 'undefined' && followedUserIds.has(a.uid) ? 1 : 0);
+    const bMe = me && b.uid === me ? 2 : (typeof followedUserIds !== 'undefined' && followedUserIds.has(b.uid) ? 1 : 0);
+    if (aMe !== bMe) return bMe - aMe;
+    return (b.ts || 0) - (a.ts || 0);
+  });
+  return list;
 }
 function applyRepostUI(id) {
   const sid = String(id);
@@ -13847,7 +13994,76 @@ function refreshAllRepostUI() {
     if (b) b.classList.toggle('reposted', isReposted(sl.getAttribute('data-post-id')));
   });
 }
-async function toggleRepost(id) {
+function dismissRepostQuickNotePrompt() {
+  clearTimeout(rpQuickNoteTimer);
+  const old = document.getElementById('rp-quick-note-pill');
+  if (old) old.remove();
+}
+function showRepostQuickNotePrompt(postId) {
+  if (typeof document === 'undefined') return;
+  dismissRepostQuickNotePrompt();
+  const pill = document.createElement('div');
+  pill.id = 'rp-quick-note-pill';
+  pill.innerHTML = '<span>Reposted</span><span class="rp-qn-act">Add note</span>';
+  pill.onclick = () => {
+    dismissRepostQuickNotePrompt();
+    openRepostersSheet(postId, { focusNote: true });
+  };
+  document.body.appendChild(pill);
+  rpQuickNoteTimer = setTimeout(dismissRepostQuickNotePrompt, 4200);
+}
+async function persistRepostNoteToSupabase(uid, sid, cleanNote) {
+  if (!supabaseClient || !uid || !sid) return;
+  if (detectedRepostNoteCol === null) return;
+  const col = typeof detectedRepostNoteCol === 'string' ? detectedRepostNoteCol : 'note';
+  try {
+    const patch = {};
+    patch[col] = cleanNote || null;
+    const { error } = await supabaseClient.from('reposts')
+      .update(patch)
+      .eq('user_id', uid)
+      .eq('post_id', sid);
+    if (error) {
+      const msg = String(error.message || error.details || '');
+      const code = String(error.code || '');
+      if (code === '42703' || code === 'PGRST204' || /column|schema cache/i.test(msg)) {
+        detectedRepostNoteCol = null;
+      } else {
+        console.warn('repost note save note:', msg);
+      }
+    } else if (typeof detectedRepostNoteCol !== 'string') {
+      detectedRepostNoteCol = col;
+    }
+  } catch (e) {
+    console.warn('repost note save note:', (e && e.message) || e);
+  }
+}
+async function saveRepostNote(postId, noteText) {
+  if (!currentAuthUser || !currentAuthUser.id) {
+    showToast('Please sign in to save a repost note');
+    return false;
+  }
+  const uid = String(currentAuthUser.id);
+  const sid = String(postId);
+  const clean = typeof noteText === 'string' ? noteText.trim().slice(0, 60) : '';
+  if (!isReposted(sid)) {
+    await toggleRepost(sid, { note: clean, skipQuickPrompt: true });
+    return true;
+  }
+  setLocalRepostNote(sid, uid, clean);
+  syncMyReposterEntry(sid, true, clean);
+  refreshRepostBubbles(sid);
+  await persistRepostNoteToSupabase(uid, sid, clean);
+  showToast(clean ? 'Repost note saved' : 'Repost note cleared');
+  return true;
+}
+async function submitRepostNoteFromSheet(postId) {
+  const inp = document.getElementById('rp-note-input');
+  if (!inp) return;
+  await saveRepostNote(postId, inp.value || '');
+  openRepostersSheet(postId);
+}
+async function toggleRepost(id, opts) {
   if (!currentAuthUser || !currentAuthUser.id) {
     showToast('Please sign in to repost');
     if (typeof openAuthModal === 'function') openAuthModal();
@@ -13859,23 +14075,46 @@ async function toggleRepost(id) {
   repostBusy[sid] = true;
   const on = !isReposted(sid);
   const v = findPostForRepost(sid);
-  const setState = (state) => {
+  const noteOpt = opts && typeof opts.note === 'string' ? opts.note.trim().slice(0, 60) : undefined;
+  const setState = (state, noteVal) => {
     if (state) myRepostIds.add(sid); else myRepostIds.delete(sid);
     if (v) v.reposts = Math.max(0, (v.reposts || 0) + (state ? 1 : -1));
+    syncMyReposterEntry(sid, state, noteVal);
     applyRepostUI(sid);
+    refreshRepostBubbles(sid);
   };
-  setState(on);
-  showToast(on ? 'Reposted' : 'Repost removed');
+  setState(on, noteOpt);
+  if (on && !(opts && opts.skipQuickPrompt)) {
+    showRepostQuickNotePrompt(sid);
+  } else {
+    dismissRepostQuickNotePrompt();
+    showToast(on ? 'Reposted' : 'Repost removed');
+  }
   try {
     if (!supabaseClient) throw new Error('offline');
-    const q = on
-      ? supabaseClient.from('reposts').upsert({ user_id: uid, post_id: sid }, { onConflict: 'user_id,post_id', ignoreDuplicates: true })
-      : supabaseClient.from('reposts').delete().eq('user_id', uid).eq('post_id', sid);
-    const { error } = await q;
-    if (error) throw error;
+    if (on) {
+      const rowPayload = { user_id: uid, post_id: sid };
+      if (noteOpt && typeof detectedRepostNoteCol === 'string') {
+        rowPayload[detectedRepostNoteCol] = noteOpt;
+      }
+      const { error } = await supabaseClient.from('reposts')
+        .upsert(rowPayload, { onConflict: 'user_id,post_id', ignoreDuplicates: true });
+      if (error) throw error;
+      if (noteOpt && typeof detectedRepostNoteCol !== 'string') {
+        await persistRepostNoteToSupabase(uid, sid, noteOpt);
+      }
+    } else {
+      const { error } = await supabaseClient.from('reposts')
+        .delete().eq('user_id', uid).eq('post_id', sid);
+      if (error) throw error;
+    }
   } catch (e) {
     console.warn('reposts note:', (e && e.message) || e);
-    if (savedPostsUid() === uid) { setState(!on); showToast('Could not update repost. Try again.'); }
+    if (savedPostsUid() === uid) {
+      dismissRepostQuickNotePrompt();
+      setState(!on);
+      showToast('Could not update repost. Try again.');
+    }
   } finally {
     repostBusy[sid] = false;
     if (typeof currentProfileTab !== 'undefined' && currentProfileTab === 'reposts') renderProfileGrid();
@@ -13884,6 +14123,7 @@ async function toggleRepost(id) {
 function clearLocalReposts() {
   myRepostIds = new Set();
   refreshAllRepostUI();
+  refreshRepostBubbles();
   if (typeof currentProfileTab !== 'undefined' && currentProfileTab === 'reposts') { try { renderProfileGrid(); } catch (_) {} }
 }
 async function loadMyRepostsFromSupabase(uid) {
@@ -13892,11 +14132,19 @@ async function loadMyRepostsFromSupabase(uid) {
   clearLocalReposts();
   try {
     const { data, error } = await supabaseClient.from('reposts')
-      .select('post_id').eq('user_id', uid).limit(2000);
+      .select('*').eq('user_id', uid).limit(2000);
     if (error) { console.warn('reposts load note:', error.message || error); return; }
     if (savedPostsUid() !== uid) return;
+    detectRepostNoteCol(data);
+    ensureCurrentUserReposterProfile();
     myRepostIds = new Set((data || []).map(r => String(r.post_id)));
+    (data || []).forEach(r => {
+      const note = extractRepostNoteFromRow(r);
+      if (note) setLocalRepostNote(String(r.post_id), uid, note);
+      syncMyReposterEntry(String(r.post_id), true, note || undefined);
+    });
     refreshAllRepostUI();
+    refreshRepostBubbles();
     if (typeof currentProfileTab !== 'undefined' && currentProfileTab === 'reposts') renderProfileGrid();
   } catch (e) { console.warn('reposts load note:', e); }
 }
@@ -13910,11 +14158,63 @@ async function fetchRepostIdsForUser(uid) {
     return (data || []).map(r => String(r.post_id));
   } catch (e) { console.warn('reposts read note:', e); return []; }
 }
+async function loadRepostsForLoadedVideos(postIdsOpt) {
+  if (!supabaseClient) return;
+  const postIds = Array.isArray(postIdsOpt) && postIdsOpt.length
+    ? postIdsOpt.map(String)
+    : videos.filter(v => v && isSupabasePostId(v.id)).map(v => String(v.id));
+  if (!postIds.length) return;
+  try {
+    const { data, error } = await supabaseClient.from('reposts')
+      .select('*').in('post_id', postIds)
+      .order('created_at', { ascending: false }).limit(2000);
+    if (error || !Array.isArray(data)) {
+      if (error) console.warn('loadRepostsForLoadedVideos note:', error.message || error);
+      return;
+    }
+    detectRepostNoteCol(data);
+    const grouped = new Map();
+    postIds.forEach(pid => grouped.set(pid, []));
+    const uidsToLoad = new Set();
+    data.forEach(r => {
+      if (!r || !r.post_id || !r.user_id) return;
+      const pid = String(r.post_id);
+      const uid = String(r.user_id).toLowerCase();
+      if (!grouped.has(pid)) grouped.set(pid, []);
+      const arr = grouped.get(pid);
+      if (!arr.some(x => x.uid === uid)) {
+        const note = extractRepostNoteFromRow(r);
+        if (note) setLocalRepostNote(pid, uid, note);
+        arr.push({
+          uid: uid,
+          ts: r.created_at ? new Date(r.created_at).getTime() : 0,
+          note: note || getRepostNote(pid, uid)
+        });
+        uidsToLoad.add(uid);
+      }
+    });
+    grouped.forEach((arr, pid) => {
+      if (arr.length) postReposters.set(pid, arr);
+      else postReposters.delete(pid);
+      const v = findPostForRepost(pid);
+      if (v) {
+        v.reposts = arr.length;
+        applyRepostUI(pid);
+      }
+    });
+    ensureCurrentUserReposterProfile();
+    if (uidsToLoad.size) {
+      await loadAuthorProfiles([...uidsToLoad]).catch(() => {});
+    }
+    refreshRepostBubbles();
+  } catch (e) {
+    console.warn('loadRepostsForLoadedVideos note:', (e && e.message) || e);
+  }
+}
 
-// ── Circle mode + reposts by people I follow ──
-// circleReposters: post id -> [{ uid, ts }] for reposts made by the
-// accounts I follow (newest first). Shown as the floating avatar
-// bubble on Reels, and used by Circle mode (Following tab renamed).
+// ── Circle mode + reposts by people I follow + current user ──
+// circleReposters: post id -> [{ uid, ts, note }] for reposts made by
+// the accounts I follow and the current logged-in user (newest first).
 var circleReposters = new Map();
 var circleRepostUid = null;
 var circleMode = false;
@@ -13951,26 +14251,36 @@ async function fetchPostsAsVideos(builder) {
     return rows.map(p => mapPostToVideo(p, myId));
   } catch (_) { return []; }
 }
-// Load reposts made by people I follow, then show bubbles and put those
-// videos into my feed (near the top) if they are not loaded yet.
+// Load reposts made by people I follow (plus me), then show circular
+// profile logos and pull followed reposts into the feed.
 async function loadCircleReposts(attempt) {
   attempt = attempt || 0;
   const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id) : '';
   if (!me || !supabaseClient || supabaseClient.isLocalAdapter) return;
-  const ids = [...followedUserIds];
+  const ids = [...new Set([...followedUserIds, me.toLowerCase()].filter(Boolean))];
   if (!ids.length) { circleReposters = new Map(); circleRepostUid = me; refreshRepostBubbles(); return; }
   try {
     const { data, error } = await supabaseClient.from('reposts')
-      .select('user_id, post_id, created_at').in('user_id', ids)
+      .select('*').in('user_id', ids)
       .order('created_at', { ascending: false }).limit(500);
     if (error) { console.warn('circle reposts note:', error.message || error); return; }
     if (!currentAuthUser || String(currentAuthUser.id) !== me) return;
+    detectRepostNoteCol(data);
+    ensureCurrentUserReposterProfile();
     const map = new Map();
     (data || []).forEach(r => {
       const pid = String(r.post_id), uid = String(r.user_id).toLowerCase();
       if (!map.has(pid)) map.set(pid, []);
       const arr = map.get(pid);
-      if (!arr.some(x => x.uid === uid)) arr.push({ uid: uid, ts: r.created_at ? new Date(r.created_at).getTime() : 0 });
+      if (!arr.some(x => x.uid === uid)) {
+        const note = extractRepostNoteFromRow(r);
+        if (note) setLocalRepostNote(pid, uid, note);
+        arr.push({
+          uid: uid,
+          ts: r.created_at ? new Date(r.created_at).getTime() : 0,
+          note: note || getRepostNote(pid, uid)
+        });
+      }
     });
     circleReposters = map;
     circleRepostUid = me;
@@ -14004,53 +14314,102 @@ async function loadCircleReposts(attempt) {
     }
   } catch (e) { console.warn('circle reposts note:', e && e.message); }
 }
-// ── Floating reposter bubble (bottom-left of a reel) ──
-var RP_SAY = ['Tag a friend…', 'Drop an emoji…'];
-var rpSayIdx = 0;
+// ── Floating reposter indicator (bottom-left of a reel) ──
+// Shows ONLY circular profile avatar logos (with repost badge), accurate
+// repost count, and an optional short repost note — never usernames/names.
 function repostBubbleHTML(postId) {
-  const list = circleReposters.get(String(postId));
-  if (!list || !list.length || !currentAuthUser) return '';
-  const pid = escapeHtml(String(postId));
+  const sid = String(postId);
+  const list = repostersForPost(sid);
+  const v = findPostForRepost(sid);
+  const displayCount = Math.max(list.length, (v && typeof v.reposts === 'number') ? v.reposts : 0);
+  if (!list.length && displayCount <= 0) return '';
+  const pid = escapeHtml(sid);
+  const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id).toLowerCase() : '';
+  const myNote = me && isReposted(sid) ? getRepostNote(sid, me) : '';
+  const firstReposterNote = (list.find(x => x && x.note && String(x.note).trim()) || {}).note || '';
+  const noteText = myNote || firstReposterNote;
+  const noteHtml = noteText ? ('<div class="rp-say">' + escapeHtml(noteText) + '</div>') : '';
+
   const avs = list.slice(0, 3).map((x, k) => {
+    const isMe = isCurrentUserUid(x.uid);
     const a = authorProfileFor(x.uid) || {};
-    const name = a.display_name || a.username || '';
-    return '<span class="rp-av" style="z-index:' + (3 - k) + '">' + avatarHTML(x.uid, name, a.avatar_url || '', 44) + '</span>';
+    const avUrl = isMe
+      ? ((profile && profile.avatar_url) || a.avatar_url || avatarUrlForUserId(x.uid) || '')
+      : (a.avatar_url || avatarUrlForUserId(x.uid) || '');
+    const initialName = isMe
+      ? ((profile && profile.name && profile.name !== 'Sign In' ? profile.name : '') || (profile && profile.handle) || a.display_name || a.username || 'M')
+      : (a.display_name || a.username || '');
+    return '<span class="rp-av" style="z-index:' + (3 - k) + '">' + avatarHTML(x.uid, initialName, avUrl, 36) + '</span>';
   }).join('');
+
+  const badgeSvg = '<span class="rp-badge"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/></svg></span>';
+  const avStack = avs
+    ? ('<div class="rp-avs">' + avs + badgeSvg + '</div>')
+    : ('<div class="rp-avs" style="width:24px;height:24px;padding-right:0;">' + badgeSvg + '</div>');
+  const countHtml = displayCount > 0 ? ('<span class="rp-count">' + escapeHtml(fmtC(displayCount)) + '</span>') : '';
+
   return '<div class="rp-float" onclick="event.stopPropagation();openRepostersSheet(\'' + pid + '\')">'
-    + '<div class="rp-say">' + RP_SAY[rpSayIdx % RP_SAY.length] + '</div>'
-    + '<div class="rp-avs">' + avs
-    + '<span class="rp-badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M15.5 2.5 19 6l-3.5 3.5"/><path d="M20 12.5v2a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 21.5 5 18l3.5-3.5"/></svg></span>'
-    + '</div></div>';
+    + noteHtml
+    + '<div class="rp-row">' + avStack + countHtml + '</div>'
+    + '</div>';
 }
-function refreshRepostBubbles() {
+function refreshRepostBubbles(targetPostId) {
   if (typeof document === 'undefined') return;
+  const filterId = targetPostId !== undefined && targetPostId !== null ? String(targetPostId) : null;
   document.querySelectorAll('.rp-slot').forEach(slot => {
-    slot.innerHTML = repostBubbleHTML(slot.getAttribute('data-rp-id'));
+    const pid = slot.getAttribute('data-rp-id');
+    if (filterId !== null && pid !== filterId) return;
+    slot.innerHTML = repostBubbleHTML(pid);
+    if (typeof hydrateAvatars === 'function') hydrateAvatars(slot);
   });
 }
-setInterval(() => {
-  const els = document.querySelectorAll('.rp-say');
-  if (!els.length) return;
-  rpSayIdx++;
-  els.forEach(el => { el.textContent = RP_SAY[rpSayIdx % RP_SAY.length]; });
-}, 4000);
-function openRepostersSheet(postId) {
-  const list = circleReposters.get(String(postId)) || [];
-  if (!list.length) return;
+function openRepostersSheet(postId, opts) {
+  const sid = String(postId);
+  const list = repostersForPost(sid);
+  const v = findPostForRepost(sid);
+  const displayCount = Math.max(list.length, (v && typeof v.reposts === 'number') ? v.reposts : 0);
+  if (!list.length && displayCount <= 0) return;
+  dismissRepostQuickNotePrompt();
   closeRepostersSheet();
   const ov = document.createElement('div');
   ov.id = 'reposters-sheet';
   ov.onclick = (e) => { if (e.target === ov) closeRepostersSheet(); };
+  const me = currentAuthUser && currentAuthUser.id ? String(currentAuthUser.id).toLowerCase() : '';
+  const pidEsc = escapeHtml(sid);
+  const noteEditorHtml = (me && isReposted(sid))
+    ? ('<div class="rps-note-box">'
+      + '<input id="rp-note-input" class="rps-note-input" type="text" maxlength="60" placeholder="Add a short repost note…" value="' + escapeHtml(getRepostNote(sid, me)) + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();submitRepostNoteFromSheet(\'' + pidEsc + '\');}">'
+      + '<button type="button" class="rps-note-save" onclick="submitRepostNoteFromSheet(\'' + pidEsc + '\')">Save</button>'
+      + '</div>')
+    : '';
   const rows = list.map(x => {
+    const isMe = isCurrentUserUid(x.uid);
     const a = authorProfileFor(x.uid) || {};
-    const name = a.display_name || a.username || authorFallbackHandle(x.uid);
-    const handle = a.username ? '@' + a.username : '';
+    const name = isMe
+      ? ((profile && profile.name && profile.name !== 'Sign In' ? profile.name : '') || (profile && profile.handle) || a.display_name || a.username || 'You')
+      : (a.display_name || a.username || authorFallbackHandle(x.uid));
+    const handleRaw = isMe ? ((profile && profile.handle) || a.username || '') : (a.username || '');
+    const handle = handleRaw ? '@' + String(handleRaw).replace(/^@/, '') : '';
+    const avUrl = isMe
+      ? ((profile && profile.avatar_url) || a.avatar_url || avatarUrlForUserId(x.uid) || '')
+      : (a.avatar_url || avatarUrlForUserId(x.uid) || '');
+    const rowNote = (x.note && String(x.note).trim()) || getRepostNote(sid, x.uid);
     return '<div class="rps-row" onclick="closeRepostersSheet();openOtherUserProfile(\'' + escapeHtml(x.uid) + '\')">'
-      + avatarHTML(x.uid, name, a.avatar_url || '', 40)
-      + '<div class="rps-txt"><div class="rps-name">' + escapeHtml(name) + '</div><div class="rps-handle">' + escapeHtml(handle) + '</div></div></div>';
+      + avatarHTML(x.uid, name, avUrl, 40)
+      + '<div class="rps-txt"><div class="rps-name">' + escapeHtml(name) + '</div>'
+      + (handle ? '<div class="rps-handle">' + escapeHtml(handle) + '</div>' : '')
+      + (rowNote ? '<div class="rps-row-note">' + escapeHtml(rowNote) + '</div>' : '')
+      + '</div></div>';
   }).join('');
-  ov.innerHTML = '<div class="rps-card"><div class="rps-handlebar"></div><div class="rps-title">Reposted by</div>' + rows + '</div>';
+  ov.innerHTML = '<div class="rps-card"><div class="rps-handlebar"></div><div class="rps-title">Reposted by · ' + escapeHtml(fmtN(displayCount)) + '</div>' + noteEditorHtml + rows + '</div>';
   document.body.appendChild(ov);
+  if (typeof hydrateAvatars === 'function') hydrateAvatars(ov);
+  if (opts && opts.focusNote) {
+    setTimeout(() => {
+      const inp = document.getElementById('rp-note-input');
+      if (inp) inp.focus();
+    }, 60);
+  }
 }
 function closeRepostersSheet() {
   const el = document.getElementById('reposters-sheet');
@@ -22104,6 +22463,7 @@ function homeTheatreSlideHTML(v, slideIdx) {
     + '</div>'
     + '</div>'
     + '<div class="ht-info">'
+    + '<div class="rp-slot" data-rp-id="' + pid + '">' + repostBubbleHTML(v.id) + '</div>'
     + '<div class="ht-user">'
     + '<span>' + avatarHTML(v.user_id, displayName, authorAvatarUrl, 44) + '</span>'
     + '<div>'
