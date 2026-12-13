@@ -1282,6 +1282,29 @@
     body.home-light .nav-badge-dot {
       box-shadow: 0 0 0 1.5px rgba(255,255,255,0.97);
     }
+    /* Profile page bottom nav: matches the viewed Profile background (#FFFFFF when unset, or custom profile_color when set). */
+    body.profile-active #bottomnav {
+      background: var(--profile-nav-bg, #FFFFFF);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-top: 1px solid rgba(255,255,255,0.14);
+      transition: background .25s ease, border-color .25s ease;
+    }
+    body.profile-active .nav-item { color: rgba(255,255,255,0.85); }
+    body.profile-active .nav-item.active { color: #FFFFFF; }
+    body.profile-active .nav-item.active .nav-icon { background: rgba(255,255,255,0.18); }
+    body.profile-active .nav-badge-dot {
+      box-shadow: 0 0 0 1.5px rgba(0,0,0,0.35);
+    }
+    body.profile-active.profile-nav-light #bottomnav {
+      border-top: 1px solid rgba(0,0,0,0.08);
+    }
+    body.profile-active.profile-nav-light .nav-item { color: rgba(17,17,17,0.72); }
+    body.profile-active.profile-nav-light .nav-item.active { color: #111111; }
+    body.profile-active.profile-nav-light .nav-item.active .nav-icon { background: rgba(0,0,0,0.08); }
+    body.profile-active.profile-nav-light .nav-badge-dot {
+      box-shadow: 0 0 0 1.5px #FFFFFF;
+    }
 
     .nav-plus { display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .plus-btn {
@@ -1313,7 +1336,7 @@
        - 3-column video gallery grid with proper alignment & views/likes
     ═══════════════════════════════════════════════════════ */
     #page-profile {
-      background: var(--profile-theme-bg, #000000);
+      background: var(--profile-theme-bg, #FFFFFF);
       padding-bottom: calc(75px + env(safe-area-inset-bottom, 0px));
       min-height: 100vh;
       transition: background .25s ease;
@@ -1326,7 +1349,7 @@
     #page-profile .video-grid {
       background: transparent;
     }
-    /* Neutral dark-ink contrast ONLY when the profile theme background itself is very light */
+    /* Neutral dark-ink contrast when the profile background is white or light */
     #page-profile.profile-color-light .profile-topbar-title,
     #page-profile.profile-color-light .profile-hero-name,
     #page-profile.profile-color-light .profile-stat-num,
@@ -1338,6 +1361,9 @@
     #page-profile.profile-color-light .profile-empty-sub {
       color: rgba(0, 0, 0, 0.62);
     }
+    #page-profile.profile-color-light .profile-empty .material-symbols-rounded {
+      color: rgba(0, 0, 0, 0.42);
+    }
     #page-profile.profile-color-light .profile-bio {
       color: rgba(0, 0, 0, 0.85);
     }
@@ -1348,11 +1374,22 @@
       background: rgba(0, 0, 0, 0.08);
       border-color: rgba(0, 0, 0, 0.16);
     }
+    #page-profile.profile-color-light .profile-topbar-icon:active,
+    #page-profile.profile-color-light .auth-status-chip:active,
+    #page-profile.profile-color-light .profile-btn-edit-main:active {
+      background: rgba(0, 0, 0, 0.14);
+    }
     #page-profile.profile-color-light .profile-hero-avatar-wrap {
-      border-color: rgba(0, 0, 0, 0.18);
+      background: rgba(0, 0, 0, 0.05);
+      border-color: rgba(0, 0, 0, 0.16);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
+    }
+    #page-profile.profile-color-light .profile-hero-avatar-placeholder {
+      background: linear-gradient(135deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.03));
+      color: #111111;
     }
     #page-profile.profile-color-light .profile-tabs {
-      background: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.28);
       border-bottom-color: rgba(0, 0, 0, 0.12);
     }
     #page-profile.profile-color-light .profile-tab {
@@ -6851,7 +6888,7 @@ let profile = {
   role: 'user',
   is_verified: false,
   creator_type: null,
-  profile_color: '#000000',
+  profile_color: '#FFFFFF',
   bio: '',
   avatar_url: null,
   following: 0,
@@ -7158,8 +7195,8 @@ function saveProfileLocalCache() {
       is_verified: profile.is_verified === true,
       creator_type: typeof normalizeCreatorType === 'function' ? normalizeCreatorType(profile.creator_type) : (profile.creator_type || null),
       role: profile.role || 'user',
-      profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(profile.profile_color) : '#000000',
-      profile_color_bg_v: 2,
+      profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(profile.profile_color) : '#FFFFFF',
+      profile_color_bg_v: 3,
       updated_at: profile.updated_at || null,
       stats: {
         posts: typeof profileStats !== 'undefined' ? profileStats.posts : null,
@@ -7193,12 +7230,12 @@ function hydrateProfileFromLocalCache() {
       profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(cached.creator_type) : (cached.creator_type || null);
     }
     if (cached.role) profile.role = cached.role;
-    if (cached.profile_color && (cached.profile_color_bg_v === 2 || String(cached.profile_color).trim().toUpperCase() !== '#FFFFFF')) {
+    if (cached.profile_color && (cached.profile_color_bg_v === 3 || String(cached.profile_color).trim().toUpperCase() !== '#000000')) {
       profile.profile_color = typeof normalizeProfileColor === 'function' ? normalizeProfileColor(cached.profile_color) : cached.profile_color;
     } else if (cached.id && typeof getCachedUserProfileColor === 'function') {
       profile.profile_color = getCachedUserProfileColor(cached.id);
     } else {
-      profile.profile_color = typeof DEFAULT_PROFILE_COLOR !== 'undefined' ? DEFAULT_PROFILE_COLOR : '#000000';
+      profile.profile_color = typeof DEFAULT_PROFILE_COLOR !== 'undefined' ? DEFAULT_PROFILE_COLOR : '#FFFFFF';
     }
     if (cached.updated_at) profile.updated_at = cached.updated_at;
     if (cached.id && typeof cacheVerified === 'function') {
@@ -8401,7 +8438,7 @@ async function loadUserProfileFromSupabase(userId) {
         if (profile.username_updated_at) await dbPut('profile', { key: 'username_updated_at', val: profile.username_updated_at });
         if (profile.bio_updated_at) await dbPut('profile', { key: 'bio_updated_at', val: profile.bio_updated_at });
         await dbPut('profile', { key: 'profile_color', val: profile.profile_color });
-        await dbPut('profile', { key: 'profile_color_bg_v', val: 2 });
+        await dbPut('profile', { key: 'profile_color_bg_v', val: 3 });
         await dbPut('profile', { key: 'role', val: profile.role });
         await dbPut('profile', { key: 'profile_edit_count', val: profile.profile_edit_count });
         if (profile.cycle_started_at) await dbPut('profile', { key: 'cycle_started_at', val: profile.cycle_started_at });
@@ -11806,12 +11843,12 @@ async function handleSignOut() {
   profile.is_verified = false;
   profile.creator_type = null;
   profile.role = 'user';
-  profile.profile_color = typeof DEFAULT_PROFILE_COLOR !== 'undefined' ? DEFAULT_PROFILE_COLOR : '#000000';
+  profile.profile_color = typeof DEFAULT_PROFILE_COLOR !== 'undefined' ? DEFAULT_PROFILE_COLOR : '#FFFFFF';
   profileStats = { posts: 0, followers: 0, following: 0, likes: 0 };
   clearProfileLocalCache();
   try {
     dbPut('profile', { key: 'profile_color', val: profile.profile_color });
-    dbPut('profile', { key: 'profile_color_bg_v', val: 2 });
+    dbPut('profile', { key: 'profile_color_bg_v', val: 3 });
   } catch (_) {}
 
   document.getElementById('edit-profile-modal').classList.remove('open');
@@ -13473,7 +13510,7 @@ function handleProfilesRealtimeUpdate(row) {
       saveProfileLocalCache();
       try {
         const p = dbPut('profile', { key: 'profile_color', val: pc }); if (p && p.catch) p.catch(function(){});
-        const pv = dbPut('profile', { key: 'profile_color_bg_v', val: 2 }); if (pv && pv.catch) pv.catch(function(){});
+        const pv = dbPut('profile', { key: 'profile_color_bg_v', val: 3 }); if (pv && pv.catch) pv.catch(function(){});
       } catch (_) {}
     }
     if (typeof activeOtherProfileCtx !== 'undefined' && activeOtherProfileCtx && activeOtherProfileCtx.uid &&
@@ -13527,14 +13564,13 @@ function subscribeToProfilesRealtime() {
 
 // ═══════════════════════════════════════════════════════════════
 //  PROFILE COLOR — ADMIN-ONLY (Supabase public.profiles.profile_color)
-//  Default Profile screen background is BLACK (#000000). Only an admin
-//  in Supabase can change profiles.profile_color (enforced by
-//  protect_profile_color trigger). Applied strictly to the #page-profile
-//  background container only — buttons, tabs, counters, avatar rings,
-//  video cards, and bottom navigation remain in clean default styling.
+//  When no custom color is set (null/empty), Profile background and
+//  Profile-page #bottomnav render solid WHITE (#FFFFFF) with dark
+//  icons/text. When a custom color is set, both match that color
+//  with contrast-aware ink/icons strictly while Profile is active.
 // ═══════════════════════════════════════════════════════════════
-const DEFAULT_PROFILE_COLOR = '#000000';
-const PROFILE_COLOR_CACHE_MAP_KEY = 'reelflow_profile_colors_v2';
+const DEFAULT_PROFILE_COLOR = '#FFFFFF';
+const PROFILE_COLOR_CACHE_MAP_KEY = 'reelflow_profile_colors_v3';
 const PROFILE_COLORS = [
   { hex: '#000000', name: 'Black' },
   { hex: '#DB2777', name: 'Pink' },
@@ -13551,8 +13587,8 @@ const PROFILE_COLORS = [
 ];
 const PROFILE_COLOR_NAME_MAP = {
   black: '#000000',
-  default: '#000000',
-  none: '#000000',
+  default: '#FFFFFF',
+  none: '#FFFFFF',
   white: '#FFFFFF',
   pink: '#DB2777',
   rose: '#DB2777',
@@ -13595,9 +13631,6 @@ function normalizeProfileColor(c) {
   }
   const upper = raw.toUpperCase();
   const withHash = upper.startsWith('#') ? upper : ('#' + upper);
-  if (withHash === '#000000' || withHash === '#000') {
-    return DEFAULT_PROFILE_COLOR;
-  }
   if (/^#[0-9A-F]{6}$/.test(withHash)) return withHash;
   if (/^#[0-9A-F]{3}$/.test(withHash)) {
     return '#' + withHash[1] + withHash[1] + withHash[2] + withHash[2] + withHash[3] + withHash[3];
@@ -13660,15 +13693,25 @@ function isLightProfileColor(hex) {
   return blackContrast > whiteContrast;
 }
 function syncProfileNavColorState() {
-  document.body.classList.remove('profile-active');
+  const page = document.getElementById('page-profile');
+  const isProfileActive = Boolean(page && page.classList.contains('active'));
   const bottomNav = document.getElementById('bottomnav');
-  const navProfile = document.getElementById('nav-profile');
-  [bottomNav, navProfile].forEach(el => {
-    if (!el) return;
-    el.style.removeProperty('--profile-nav-color');
-    el.style.removeProperty('--profile-nav-ink');
-    el.style.removeProperty('--profile-nav-border');
-  });
+  if (!isProfileActive) {
+    document.body.classList.remove('profile-active', 'profile-nav-light');
+    if (bottomNav) {
+      bottomNav.style.removeProperty('--profile-nav-bg');
+      bottomNav.style.removeProperty('--profile-nav-color');
+      bottomNav.style.removeProperty('--profile-nav-ink');
+      bottomNav.style.removeProperty('--profile-nav-border');
+    }
+    return;
+  }
+  const bg = normalizeProfileColor(profile && profile.profile_color) || DEFAULT_PROFILE_COLOR;
+  document.body.classList.add('profile-active');
+  document.body.classList.toggle('profile-nav-light', isLightProfileColor(bg));
+  if (bottomNav) {
+    bottomNav.style.setProperty('--profile-nav-bg', bg);
+  }
 }
 function applyProfileColor(color) {
   const c = normalizeProfileColor(color);
@@ -13676,13 +13719,8 @@ function applyProfileColor(color) {
   const page = document.getElementById('page-profile');
   if (page) {
     page.style.removeProperty('--profile-accent');
-    if (c && c !== DEFAULT_PROFILE_COLOR) {
-      page.style.setProperty('--profile-theme-bg', c);
-      page.classList.toggle('profile-color-light', isLightProfileColor(c));
-    } else {
-      page.style.removeProperty('--profile-theme-bg');
-      page.classList.remove('profile-color-light');
-    }
+    page.style.setProperty('--profile-theme-bg', c || DEFAULT_PROFILE_COLOR);
+    page.classList.toggle('profile-color-light', isLightProfileColor(c || DEFAULT_PROFILE_COLOR));
   }
   syncProfileNavColorState();
   if (profile.id) {
@@ -13721,7 +13759,7 @@ async function refreshCurrentProfileColorFromSupabase() {
       applyProfileColor(pc);
       try {
         const p = dbPut('profile', { key: 'profile_color', val: pc }); if (p && p.catch) p.catch(function(){});
-        const pv = dbPut('profile', { key: 'profile_color_bg_v', val: 2 }); if (pv && pv.catch) pv.catch(function(){});
+        const pv = dbPut('profile', { key: 'profile_color_bg_v', val: 3 }); if (pv && pv.catch) pv.catch(function(){});
       } catch (_) {}
     } else {
       syncProfileNavColorState();
@@ -14068,7 +14106,7 @@ function ensureCurrentUserReposterProfile() {
     avatar_url: (profile && profile.avatar_url) || existing.avatar_url || '',
     is_verified: Boolean((profile && profile.is_verified) || existing.is_verified),
     creator_type: (profile && profile.creator_type) || existing.creator_type || null,
-    profile_color: (profile && profile.profile_color) || existing.profile_color || '#000000'
+    profile_color: (profile && profile.profile_color) || existing.profile_color || DEFAULT_PROFILE_COLOR
   });
 }
 function isReposted(id) { return myRepostIds.has(String(id)); }
@@ -19431,7 +19469,7 @@ async function loadFollowedFriendsForMessages(force) {
             avatar_url: p.avatar_url || '',
             is_verified: p.is_verified === true,
             creator_type: ct,
-            profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(p.profile_color) : '#000000'
+            profile_color: typeof normalizeProfileColor === 'function' ? normalizeProfileColor(p.profile_color) : '#FFFFFF'
           };
           profileMap.set(low, profObj);
           authorProfiles.set(low, profObj);
@@ -24107,13 +24145,13 @@ if (typeof hydrateBanStateFromLocalCache === 'function') hydrateBanStateFromLoca
     // Load profile from IndexedDB (merge without clearing fresher cached stats)
     const prows = await dbGetAll('profile');
     const colorVerRow = prows.find(r => r && r.key === 'profile_color_bg_v');
-    const hasColorV2 = colorVerRow && colorVerRow.val === 2;
+    const hasColorV3 = colorVerRow && colorVerRow.val === 3;
     prows.forEach(r => {
       if (r.key === 'id' && r.val) profile.id = r.val;
       else if (r.key === 'is_verified') profile.is_verified = r.val === true;
       else if (r.key === 'creator_type') profile.creator_type = typeof normalizeCreatorType === 'function' ? normalizeCreatorType(r.val) : (r.val || null);
       else if (r.key === 'profile_color') {
-        if (hasColorV2 || String(r.val || '').trim().toUpperCase() !== '#FFFFFF') {
+        if (hasColorV3 || (r.val && String(r.val).trim().toUpperCase() !== '#000000')) {
           profile.profile_color = normalizeProfileColor(r.val);
         }
       }
