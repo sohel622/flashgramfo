@@ -895,14 +895,27 @@
     .video-slide.scrubbing .progress-bar { transition: none; }
     .video-slide.scrubbing .progress-time { opacity: 1; }
 
+    /* Subtle bottom scrim on Reels slides for crisp text & action icon contrast */
+    .video-slide::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 46%;
+      background: linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.34) 52%, transparent 100%);
+      pointer-events: none;
+      z-index: 6;
+    }
+
     /* Right Actions Column */
     .right-actions {
       position: absolute;
       right: max(12px, env(safe-area-inset-right, 0px));
-      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 15px;
       align-items: center;
       z-index: 30;
     }
@@ -915,10 +928,11 @@
       background: transparent !important;
       border: none;
       padding: 0;
+      min-width: 44px;
     }
     .action-icon-wrap {
       width: 44px;
-      height: 44px;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -930,16 +944,17 @@
       box-shadow: none !important;
       transition: transform .15s;
     }
-    .action-btn:active .action-icon-wrap { transform: scale(1.18); }
+    .action-btn:active .action-icon-wrap { transform: scale(1.16); }
     .action-icon-wrap .material-symbols-rounded {
-      font-size: 34px;
+      font-size: 30px;
       color: #fff;
       filter: drop-shadow(0 2px 6px rgba(0,0,0,0.85));
     }
     .action-count {
       display: block;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
       color: #fff;
       text-align: center;
       margin-top: 2px;
@@ -951,9 +966,9 @@
     .share-friend-chip.sent .share-friend-av-wrap { opacity: 0.5; }
     .liked .like-icon { color: var(--accent) !important; animation: heartPop .35s cubic-bezier(.4,0,.2,1); }
     .liked .like-icon svg { fill: var(--accent) !important; }
-    .action-icon-wrap .material-symbols-rounded.ig-ic { font-size: 30px; color: #fff; }
-    .action-icon-wrap .material-symbols-rounded.ig-ic.save-icon { font-size: 28px; }
-    .ig-ic svg { stroke-width: 2.2; }
+    .action-icon-wrap .material-symbols-rounded.ig-ic { font-size: 28px; color: #fff; }
+    .action-icon-wrap .material-symbols-rounded.ig-ic.save-icon { font-size: 27px; }
+    .ig-ic svg { stroke-width: 2.1; }
     .rp-tick { display: none; }
     .reposted .rp-tick { display: inline; }
     .reposted .rp-base { display: none; }
@@ -1011,7 +1026,7 @@
     .dbl-heart .material-symbols-rounded { font-size: 96px; color: var(--accent); filter: drop-shadow(0 4px 16px rgba(254,44,85,.65)); }
     @keyframes dblHeart { 0%{opacity:0;transform:scale(.4) rotate(-10deg)} 25%{opacity:1;transform:scale(1.2) rotate(4deg)} 70%{opacity:1;transform:scale(1) rotate(0deg)} 100%{opacity:0;transform:scale(1.25) translateY(-20px)} }
 
-    /* Bottom Info (Caption, Creator, Audio) */
+    /* Bottom Info (Caption, Creator, Follow, Audio) */
     .bottom-info {
       position: absolute;
       bottom: calc(74px + env(safe-area-inset-bottom, 0px));
@@ -1026,25 +1041,64 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
       pointer-events: auto;
       cursor: pointer;
+      min-width: 0;
+    }
+    .bottom-info .author-row .av,
+    .ht-user .av {
+      box-shadow: 0 0 0 1.5px rgba(255,255,255,0.45);
+      flex-shrink: 0;
+    }
+    .reel-author-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      overflow: hidden;
     }
     .author-name {
       font-weight: 700;
-      font-size: 15px;
-      color: #fff;
-      text-shadow: 0 1px 4px rgba(0,0,0,.8);
-    }
-    .author-display-name {
-      font-weight: 500;
-      font-size: 15px;
+      font-size: 14.5px;
       color: #fff;
       text-shadow: 0 1px 4px rgba(0,0,0,.8);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 38vw;
+    }
+    .author-display-name {
+      font-weight: 500;
+      font-size: 13.5px;
+      color: rgba(255,255,255,.88);
+      text-shadow: 0 1px 4px rgba(0,0,0,.8);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 28vw;
+      flex-shrink: 1;
+    }
+    .reel-follow-btn {
+      flex-shrink: 0;
+      margin-left: 2px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(255,255,255,0.78);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+      transition: background-color .15s ease, transform .12s ease;
+    }
+    .reel-follow-btn:active {
+      transform: scale(0.95);
+      background: rgba(255,255,255,0.18);
     }
     /* Verified badge (Supabase profiles.is_verified): a pink circle
        with a white check, shown next to a verified user's name. One
@@ -1122,11 +1176,12 @@
       text-overflow: ellipsis;
     }
     .post-time {
-      font-weight: 400;
-      font-size: 13px;
-      color: rgba(255,255,255,.75);
+      font-weight: 500;
+      font-size: 12px;
+      color: rgba(255,255,255,.72);
       text-shadow: 0 1px 4px rgba(0,0,0,.8);
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .bottom-info .caption {
       font-size: 14px;
@@ -1139,13 +1194,19 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
       pointer-events: auto;
+      cursor: pointer;
     }
-    .hashtags { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; margin-bottom: 8px; }
-    .hashtag { font-size: 13px; font-weight: 600; color: var(--accent2); cursor: pointer; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
-    .music-row { display: flex; align-items: center; gap: 8px; pointer-events: none; }
-    .music-row .material-symbols-rounded { font-size: 16px; color: rgba(255,255,255,.85); animation: spin 4s linear infinite; }
+    .bottom-info .caption.expanded {
+      display: block;
+      -webkit-line-clamp: unset;
+    }
+    .bottom-info .caption:empty { display: none; }
+    .hashtags { display: inline; pointer-events: auto; }
+    .hashtag { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.92); cursor: pointer; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+    .music-row { display: flex; align-items: center; gap: 6px; pointer-events: none; margin-top: 2px; }
+    .music-row .material-symbols-rounded { font-size: 15px; color: rgba(255,255,255,.82); animation: spin 4s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .music-text { font-size: 13px; color: rgba(255,255,255,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+    .music-text { font-size: 12.5px; color: rgba(255,255,255,.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
 
     /* ── BOTTOM NAV ── */
     #bottomnav {
@@ -4224,20 +4285,31 @@
     }
     .ht-back { left: 12px; }
     .ht-sound { right: 12px; }
+    .ht-stage::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 44%;
+      background: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.36) 55%, transparent 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
     .ht-actions {
       position: absolute;
       right: 12px;
-      bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(96px + env(safe-area-inset-bottom, 0px));
       z-index: 3;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
       align-items: center;
     }
-    .ht-act-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .ht-act-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 44px; }
     .ht-act {
-      width: 38px;
-      height: 38px;
+      width: 44px;
+      height: 34px;
       border-radius: 0;
       border: none;
       background: transparent;
@@ -4251,37 +4323,94 @@
     }
     .ht-act:active { transform: scale(1.16); }
     .ht-act svg {
-      width: 26px;
-      height: 26px;
+      width: 27px;
+      height: 27px;
       filter: drop-shadow(0 2px 5px rgba(0,0,0,0.85));
     }
     .ht-act.liked { color: #ff3040; }
     .ht-act.liked svg { fill: #ff3040; }
-    .ht-count { font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.85); min-height: 14px; }
+    .ht-act.saved { color: #fff; }
+    .ht-act.saved svg { fill: #fff; }
+    .ht-count {
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+      min-height: 14px;
+      line-height: 1.15;
+    }
+    .ht-count:empty { display: none; min-height: 0; }
     .ht-info {
       position: absolute;
       left: 16px;
-      right: 68px;
-      bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      right: 76px;
+      bottom: calc(78px + env(safe-area-inset-bottom, 0px));
       z-index: 3;
       color: #fff;
       display: flex;
       flex-direction: column;
     }
-    .ht-user { display: flex; align-items: center; gap: 10px; }
-    .ht-user .av { --av-size: 44px; }
-    .ht-name { font-size: 15px; font-weight: 700; line-height: 1.25; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-    .ht-handle { font-size: 12.5px; color: rgba(255,255,255,0.75); text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-    .ht-caption { margin-top: 8px; font-size: 14px; line-height: 1.4; text-shadow: 0 1px 3px rgba(0,0,0,0.8); word-break: break-word; }
+    .ht-user {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .ht-user .av { --av-size: 36px; }
+    .ht-user-meta {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .ht-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ht-handle {
+      font-size: 12px;
+      color: rgba(255,255,255,0.72);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .ht-caption {
+      margin-top: 8px;
+      font-size: 14px;
+      line-height: 1.4;
+      color: rgba(255,255,255,0.95);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .ht-caption.expanded {
+      display: block;
+      -webkit-line-clamp: unset;
+    }
     .ht-time {
       position: absolute;
       right: 14px;
-      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
       z-index: 3;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
-      color: #fff;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+      font-variant-numeric: tabular-nums;
+      color: rgba(255,255,255,0.84);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+      pointer-events: none;
     }
     .ht-commentbar {
       position: absolute;
@@ -4290,25 +4419,52 @@
       bottom: 0;
       z-index: 3;
       display: flex;
-      gap: 10px;
       align-items: center;
-      padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
-      background: linear-gradient(transparent, rgba(0,0,0,0.78));
+      padding: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(transparent, rgba(0,0,0,0.86));
+    }
+    .ht-comment-pill {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 999px;
+      padding: 4px 8px 4px 16px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
     .ht-commentbar input {
       flex: 1;
       width: 100%;
       min-width: 0;
-      background: rgba(255,255,255,0.14);
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 22px;
-      padding: 10px 16px;
+      background: transparent;
+      border: none;
+      padding: 6px 0;
       color: #fff;
       font-size: 14px;
       font-family: var(--font);
       outline: none;
     }
-    .ht-commentbar input::placeholder { color: rgba(255,255,255,0.65); }
+    .ht-commentbar input::placeholder { color: rgba(255,255,255,0.7); }
+    .ht-comment-send {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,0.85);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      opacity: 0.72;
+      transition: opacity .15s ease, transform .12s ease;
+    }
+    .ht-comment-send:active { transform: scale(0.92); opacity: 1; }
     /* While the theatre is open the bottom nav (and the Reels topbar)
        are hidden — the viewer is a screen of its own, not a tab. */
     body.ht-open #bottomnav, body.ht-open #topbar { display: none !important; }
@@ -6804,8 +6960,11 @@ function refreshAuthorNames(userId) {
     if (!root || !root.querySelectorAll) return;
     root.querySelectorAll('[data-author-uid]').forEach(el => {
       if (String(el.getAttribute('data-author-uid') || '').toLowerCase() !== uid) return;
-      const nameEl = el.querySelector('.author-name') || el.querySelector('.home-post-username');
-      if (nameEl && author.username) nameEl.textContent = '@' + author.username;
+      const nameEl = el.querySelector('.author-name') || el.querySelector('.home-post-username') || el.querySelector('.ht-name');
+      if (nameEl && author.username) {
+        const cleanU = String(author.username).replace(/^@/, '');
+        nameEl.textContent = nameEl.classList.contains('home-post-username') ? ('@' + cleanU) : cleanU;
+      }
       // Display name (Reels author row): shown after the username.
       const dispEl = el.querySelector('.author-display-name');
       if (dispEl) {
@@ -6827,6 +6986,7 @@ function refreshAuthorNames(userId) {
   };
   updateNameIn(document.getElementById('page-feed'));
   updateNameIn(document.getElementById('page-home'));
+  updateNameIn(document.getElementById('home-theatre'));
 }
 let supabaseConfig = {
   url: 'https://gxoajbncfpwhisehvbcf.supabase.co',
@@ -13572,31 +13732,36 @@ async function refreshCurrentProfileColorFromSupabase() {
 function makeInfo(v) {
   const wrap = document.createElement('div');
   wrap.className = 'bottom-info';
-  const tags = (v.hashtags || []).map(t => `<span class="hashtag" onclick="searchTag('${escapeHtml(t)}')">${escapeHtml(t)}</span>`).join(' ');
+  const tags = (v.hashtags || []).map(t => `<span class="hashtag" onclick="event.stopPropagation();searchTag('${escapeHtml(t)}')">${escapeHtml(t)}</span>`).join(' ');
 
   const authorAvatarUrl = avatarUrlForUserId(v.user_id, v.username);
-  // Reels info order: avatar, @username, display name (the video
-  // title/caption sits below in .caption). The display name is shown
-  // only when it is present and differs from the username, so it is
-  // never a duplicate of the @handle.
-  const dispName = (v.userDisplayName || '').trim();
-  const dispHtml = (dispName && dispName.toLowerCase() !== String(v.username || '').toLowerCase())
-    ? `<span class="author-display-name">${escapeHtml(dispName)}</span>` : '';
-  const safeUser = escapeHtml(v.username || 'user');
+  const rawUser = String(v.username || 'user').replace(/^@/, '');
+  const safeUser = escapeHtml(rawUser);
+  const openProfHandler = v.user_id
+    ? `onclick="event.stopPropagation();openOtherUserProfile('${escapeHtml(String(v.user_id))}','${safeUser}')"`
+    : '';
+  const followHtml = typeof reelFollowButtonHTML === 'function' ? reelFollowButtonHTML(v.user_id) : '';
   const safeTime = (v.created_at || v.ts) ? escapeHtml(formatRelativeTime(v.created_at || v.ts)) : '';
+  const rawCaption = (v.caption && String(v.caption).trim() && String(v.caption).trim() !== 'Video') ? String(v.caption).trim() : '';
+  const captionBody = (rawCaption ? escapeHtml(rawCaption) : '')
+    + (rawCaption && tags ? ' ' : '')
+    + (tags ? `<span class="hashtags">${tags}</span>` : '');
+  const musicText = (v.music && String(v.music).trim()) ? String(v.music).trim() : '';
+  const musicRowHtml = (musicText && musicText !== 'Original audio')
+    ? `<div class="music-row"><span class="material-symbols-rounded">music_note</span><span class="music-text">${escapeHtml(musicText)}</span></div>`
+    : '';
   wrap.innerHTML = `
     <div class="rp-slot" data-rp-id="${escapeHtml(String(v.id))}">${repostBubbleHTML(v.id)}</div>
-    <div class="author-row" data-author-uid="${escapeHtml(String(v.user_id || ''))}">
-      ${avatarHTML(v.user_id, v.userDisplayName || v.username, authorAvatarUrl, 28)}
-      <span class="author-name">@${safeUser}</span>${verifiedBadgeSlotHTML(v.user_id, isUserVerified(v.user_id) || isHandleVerified(v.username), v.username)}${dispHtml}
+    <div class="author-row" data-author-uid="${escapeHtml(String(v.user_id || ''))}" ${openProfHandler}>
+      ${avatarHTML(v.user_id, v.userDisplayName || rawUser, authorAvatarUrl, 36)}
+      <span class="reel-author-id">
+        <span class="author-name">${safeUser}</span>${verifiedBadgeSlotHTML(v.user_id, isUserVerified(v.user_id) || isHandleVerified(rawUser), rawUser)}
+      </span>
+      ${followHtml}
       ${safeTime ? `<span class="post-time">· ${safeTime}</span>` : ''}
     </div>
-    <div class="caption">${escapeHtml(v.caption || '')}</div>
-    <div class="hashtags">${tags}</div>
-    <div class="music-row">
-      <span class="material-symbols-rounded">music_note</span>
-      <span class="music-text">${escapeHtml(v.music || 'Original audio')}</span>
-    </div>
+    ${captionBody ? `<div class="caption" onclick="event.stopPropagation();this.classList.toggle('expanded')">${captionBody}</div>` : ''}
+    ${musicRowHtml}
   `;
   return wrap;
 }
@@ -13703,14 +13868,25 @@ function refreshEngagementCounts() {
     if (lc) lc.textContent = fmtC(v.likes);
     const cc = document.getElementById('cc-' + v.id);
     if (cc) cc.textContent = fmtC(cmCount(v));
+    const svc = document.getElementById('svc-' + v.id);
+    if (svc) svc.textContent = fmtC(v.saves || 0);
+    const shc = document.getElementById('shc-' + v.id);
+    if (shc) shc.textContent = fmtC(v.shares || 0);
     const likeBtn = document.getElementById('like-' + v.id);
     if (likeBtn) likeBtn.classList.toggle('liked', !!v.liked);
     // Home page card (same post, separate card).
     const hlc = document.getElementById('hlc-' + v.id);
     if (hlc) hlc.textContent = homeLikesText(v);
+    const hsvc = document.getElementById('hsvc-' + v.id);
+    if (hsvc) hsvc.textContent = fmtC(v.saves || 0);
+    const hshc = document.getElementById('hshc-' + v.id);
+    if (hshc) hshc.textContent = fmtC(v.shares || 0);
     const hlikeBtn = document.getElementById('hlike-' + v.id);
     if (hlikeBtn) hlikeBtn.classList.toggle('liked', !!v.liked);
   });
+  if (typeof syncHomeTheatreCounts === 'function' && typeof homeTheatreIsOpen !== 'undefined' && homeTheatreIsOpen) {
+    syncHomeTheatreCounts();
+  }
 }
 // Load a video's comments from Supabase (oldest first) and resolve
 // each commenter's handle from profiles (comments only carry
@@ -14511,28 +14687,32 @@ function circleFilterInPlace() {
 })();
 
 async function toggleSave(id) {
+  const sid = String(id);
   if (!profile.saved) profile.saved = [];
-  const idx = profile.saved.indexOf(id);
+  const idx = profile.saved.findIndex(x => String(x) === sid);
   const on = idx < 0;
-  if (on) { const sv = videos.find(x => x.id === id); if (sv) recordFeedEvent('save', sv); }
+  const cv = findPostForRepost(sid) || videos.find(x => x && String(x.id) === sid);
+  if (on && cv) recordFeedEvent('save', cv);
   if (on) profile.saved.push(id);
   else profile.saved.splice(idx, 1);
-  {
-    const cv = videos.find(x => x && String(x.id) === String(id));
-    if (cv) {
-      cv.saves = Math.max(0, (cv.saves || 0) + (on ? 1 : -1));
-      setPostCountText(['svc-', 'hsvc-'], id, cv.saves);
-    }
+  if (cv) {
+    cv.saves = Math.max(0, (cv.saves || 0) + (on ? 1 : -1));
+    setPostCountText(['svc-', 'hsvc-'], sid, cv.saves);
   }
 
-  const b = document.getElementById('save-' + id);
-  if (b) {
-    b.classList.toggle('saved', on);
-    const countEl = document.getElementById('sc-' + id);
-    if (countEl) countEl.textContent = on ? 'Saved' : 'Save';
-  }
-  const hb = document.getElementById('hsave-' + id);
+  const b = document.getElementById('save-' + sid);
+  if (b) b.classList.toggle('saved', on);
+  const hb = document.getElementById('hsave-' + sid);
   if (hb) hb.classList.toggle('saved', on);
+  if (typeof document !== 'undefined' && document.querySelectorAll) {
+    document.querySelectorAll('.ht-slide').forEach(sl => {
+      if (sl.getAttribute('data-post-id') !== sid) return;
+      const sb = sl.querySelector('[data-ht-action="save"]');
+      if (sb) sb.classList.toggle('saved', on);
+      const sc = sl.querySelector('[data-ht-count="save"]');
+      if (sc && cv) sc.textContent = fmtC(cv.saves || 0);
+    });
+  }
   showToast(on ? 'Video saved to your profile 🔖' : 'Removed from saved');
   try { await dbPut('profile', { key: 'saved', val: profile.saved.slice() }); } catch(e){}
   renderProfileGrid();
@@ -14568,12 +14748,8 @@ function clearLocalSavedPosts() {
   if (typeof profile === 'undefined' || !profile) return;
   profile.saved = [];
   try { Promise.resolve(dbPut('profile', { key: 'saved', val: [] })).catch(() => {}); } catch (_) {}
-  document.querySelectorAll('[id^="save-"], [id^="hsave-"]').forEach(el => {
+  document.querySelectorAll('[id^="save-"], [id^="hsave-"], .ht-act[data-ht-action="save"]').forEach(el => {
     el.classList.remove('saved');
-    if (el.id.indexOf('save-') === 0) {
-      const countEl = document.getElementById('sc-' + el.id.replace(/^save-/, ''));
-      if (countEl) countEl.textContent = 'Save';
-    }
   });
   try { renderProfileGrid(); } catch (_) {}
 }
@@ -14598,10 +14774,11 @@ async function loadSavedPostsFromSupabase(uid) {
       const vid = el.id.replace(/^h?save-/, '');
       const isOn = merged.includes(vid);
       el.classList.toggle('saved', isOn);
-      if (el.id.indexOf('save-') === 0) {
-        const countEl = document.getElementById('sc-' + vid);
-        if (countEl) countEl.textContent = isOn ? 'Saved' : 'Save';
-      }
+    });
+    document.querySelectorAll('.ht-slide').forEach(sl => {
+      const vid = sl.getAttribute('data-post-id');
+      const sb = sl.querySelector('[data-ht-action="save"]');
+      if (sb && vid) sb.classList.toggle('saved', merged.includes(String(vid)));
     });
     renderProfileGrid();
   } catch (e) { console.warn('saved_posts load note:', e); }
@@ -17079,7 +17256,7 @@ function commentsSkeletonHTML(count) {
 
 async function openComments(id) {
   activeCommentsId = id;
-  const v = videos.find(x => x.id === id);
+  const v = findPostForRepost(id) || videos.find(x => x && String(x.id) === String(id));
   const list = document.getElementById('commentsList');
   const render = (isFetching) => {
     document.getElementById('commentsTitle').textContent = fmtN(cmCount(v)) + ' Comments';
@@ -17101,6 +17278,9 @@ async function openComments(id) {
       const n = cmCount(v);
       hccEl.textContent = n > 0 ? 'View all ' + fmtN(n) + ' comment' + (n === 1 ? '' : 's') : '';
       hccEl.style.display = n > 0 ? '' : 'none';
+    }
+    if (typeof syncHomeTheatreCounts === 'function' && typeof homeTheatreIsOpen !== 'undefined' && homeTheatreIsOpen) {
+      syncHomeTheatreCounts();
     }
   };
   const needsRemoteLoad = !!(supabaseClient && v && isSupabasePostId(v.id) && !v.commentsLoaded);
@@ -17133,7 +17313,7 @@ async function postComment() {
   const input = document.getElementById('commentInput');
   const text = input.value.trim();
   if (!text) return;
-  const v = videos.find(x => x.id === activeCommentsId);
+  const v = findPostForRepost(activeCommentsId) || videos.find(x => x && String(x.id) === String(activeCommentsId));
   if (!v) return;
 
   const c = { user: '@' + profile.handle, user_id: currentAuthUser ? String(currentAuthUser.id) : (profile.id || ''), avatar_url: profile.avatar_url || '', text, time: 'Just now' };
@@ -17153,6 +17333,9 @@ async function postComment() {
   if (hccEl) {
     hccEl.textContent = totalComments > 0 ? 'View all ' + fmtN(totalComments) + ' comment' + (totalComments === 1 ? '' : 's') : '';
     hccEl.style.display = totalComments > 0 ? '' : 'none';
+  }
+  if (typeof syncHomeTheatreCounts === 'function' && typeof homeTheatreIsOpen !== 'undefined' && homeTheatreIsOpen) {
+    syncHomeTheatreCounts();
   }
   try { if (!v.isSeed) await dbPut('videos', v); } catch(e){}
 
@@ -17648,6 +17831,10 @@ function isFollowing(uid) {
 function followButtonHTML(uid) {
   if (!uid || isOwnFollowUid(uid) || isFollowing(uid)) return '';
   return '<button class="home-follow-btn" data-follow-uid="' + escapeHtml(String(uid)) + '" onclick="followUser(event, \'' + escapeHtml(String(uid)) + '\')" title="Follow">Follow</button>';
+}
+function reelFollowButtonHTML(uid) {
+  if (!uid || isOwnFollowUid(uid) || isFollowing(uid)) return '';
+  return '<button class="reel-follow-btn" type="button" data-follow-uid="' + escapeHtml(String(uid)) + '" onclick="followUser(event, \'' + escapeHtml(String(uid)) + '\')" title="Follow">Follow</button>';
 }
 // Hide every Follow button whose user is now followed (or is you).
 // Called after loading follows and after each follow, so Search and
@@ -22411,6 +22598,7 @@ function syncHomeTheatreCounts() {
   const slide = homeTheatreActiveSlide();
   const v = homeTheatrePost();
   if (!slide || !v) return;
+  const isSaved = (profile.saved || []).some(x => String(x) === String(v.id));
   const likeBtn = slide.querySelector('[data-ht-action="like"]');
   if (likeBtn) likeBtn.classList.toggle('liked', !!v.liked);
   const likeCount = slide.querySelector('[data-ht-count="like"]');
@@ -22423,18 +22611,31 @@ function syncHomeTheatreCounts() {
   if (repostBtn) repostBtn.classList.toggle('reposted', isReposted(v.id));
   const repostCount = slide.querySelector('[data-ht-count="repost"]');
   if (repostCount) repostCount.textContent = fmtC(v.reposts || 0);
+  const saveBtn = slide.querySelector('[data-ht-action="save"]');
+  if (saveBtn) saveBtn.classList.toggle('saved', isSaved);
+  const saveCount = slide.querySelector('[data-ht-count="save"]');
+  if (saveCount) saveCount.textContent = fmtC(v.saves || 0);
 }
 
 function homeTheatreSlideHTML(v, slideIdx) {
   const pid = escapeHtml(String(v.id));
   const author = authorProfileFor(v.user_id);
-  const username = (author && author.username) || v.username || authorFallbackHandle(v.user_id);
+  const username = String((author && author.username) || v.username || authorFallbackHandle(v.user_id)).replace(/^@/, '');
   const displayName = (author && (author.display_name || author.full_name)) || v.userDisplayName || username;
   const authorAvatarUrl = avatarUrlForUserId(v.user_id, username);
   const verified = verifiedBadgeSlotHTML(v.user_id, isUserVerified(v.user_id) || isHandleVerified(username), username);
+  const followBtn = typeof reelFollowButtonHTML === 'function' ? reelFollowButtonHTML(v.user_id) : '';
   const time = (v.created_at || v.ts) ? formatRelativeTime(v.created_at || v.ts) : '';
-  const rawCaption = (v.caption && String(v.caption).trim() && String(v.caption).trim() !== 'Video') ? String(v.caption) : '';
-  const captionHtml = rawCaption ? '<div class="ht-caption">' + escapeHtml(rawCaption) + '</div>' : '';
+  const isSaved = (profile.saved || []).some(x => String(x) === String(v.id));
+  const rawCaption = (v.caption && String(v.caption).trim() && String(v.caption).trim() !== 'Video') ? String(v.caption).trim() : '';
+  const tags = Array.isArray(v.hashtags) && v.hashtags.length
+    ? v.hashtags.map(t => '<span class="hashtag" onclick="event.stopPropagation();closeHomeTheatre();searchTag(\'' + escapeHtml(t) + '\')">' + escapeHtml(t) + '</span>').join(' ')
+    : '';
+  const captionBody = (rawCaption ? escapeHtml(rawCaption) : '') + (rawCaption && tags ? ' ' : '') + tags;
+  const captionHtml = captionBody ? '<div class="ht-caption" onclick="event.stopPropagation();this.classList.toggle(\'expanded\')">' + captionBody + '</div>' : '';
+  const openProfAttr = v.user_id
+    ? ' onclick="event.stopPropagation();closeHomeTheatre();openOtherUserProfile(\'' + escapeHtml(String(v.user_id)) + '\',\'' + escapeHtml(username) + '\')"'
+    : '';
   return '<div class="ht-slide" data-ht-idx="' + slideIdx + '" data-post-id="' + pid + '">'
     + '<div class="ht-stage">'
     + '<video loop playsinline preload="none" onclick="toggleHomeTheatreVideo(this)"></video>'
@@ -22446,36 +22647,44 @@ function homeTheatreSlideHTML(v, slideIdx) {
     + '</div></div>'
     + '<div class="ht-actions">'
     + '<div class="ht-act-wrap">'
-    + '<button class="ht-act' + (v.liked ? ' liked' : '') + '" data-ht-action="like" onclick="toggleHomeTheatreLike(\'' + pid + '\')" title="Like" aria-label="Like">' + lucideIcon('ig-heart', 26) + '</button>'
+    + '<button class="ht-act' + (v.liked ? ' liked' : '') + '" data-ht-action="like" onclick="toggleHomeTheatreLike(\'' + pid + '\')" title="Like" aria-label="Like">' + lucideIcon('ig-heart', 27) + '</button>'
     + '<span class="ht-count" data-ht-count="like">' + fmtC(v.likes || 0) + '</span>'
     + '</div>'
     + '<div class="ht-act-wrap">'
-    + '<button class="ht-act" data-ht-action="comment" onclick="openHomeTheatreComments(\'' + pid + '\')" title="Comment" aria-label="Comment">' + lucideIcon('ig-comment', 26) + '</button>'
+    + '<button class="ht-act" data-ht-action="comment" onclick="openHomeTheatreComments(\'' + pid + '\')" title="Comment" aria-label="Comment">' + lucideIcon('ig-comment', 27) + '</button>'
     + '<span class="ht-count" data-ht-count="comment">' + fmtC(cmCount(v)) + '</span>'
     + '</div>'
     + '<div class="ht-act-wrap">'
-    + '<button class="ht-act' + (isReposted(v.id) ? ' reposted' : '') + '" data-ht-action="repost" onclick="toggleRepost(\'' + pid + '\')" title="Repost" aria-label="Repost">' + lucideIcon('ig-repost', 26) + '</button>'
+    + '<button class="ht-act' + (isReposted(v.id) ? ' reposted' : '') + '" data-ht-action="repost" onclick="toggleRepost(\'' + pid + '\')" title="Repost" aria-label="Repost">' + lucideIcon('ig-repost', 27) + '</button>'
     + '<span class="ht-count" data-ht-count="repost">' + fmtC(v.reposts || 0) + '</span>'
     + '</div>'
     + '<div class="ht-act-wrap">'
-    + '<button class="ht-act" data-ht-action="share" onclick="openHomeTheatreShare(\'' + pid + '\')" title="Share" aria-label="Share">' + lucideIcon('ig-send', 26) + '</button>'
+    + '<button class="ht-act" data-ht-action="share" onclick="openHomeTheatreShare(\'' + pid + '\')" title="Share" aria-label="Share">' + lucideIcon('ig-send', 27) + '</button>'
     + '<span class="ht-count" data-ht-count="share">' + fmtC(v.shares || 0) + '</span>'
+    + '</div>'
+    + '<div class="ht-act-wrap">'
+    + '<button class="ht-act' + (isSaved ? ' saved' : '') + '" data-ht-action="save" onclick="toggleHomeTheatreSave(\'' + pid + '\')" title="Save" aria-label="Save">' + lucideIcon('ig-save', 27) + '</button>'
+    + '<span class="ht-count" data-ht-count="save">' + fmtC(v.saves || 0) + '</span>'
     + '</div>'
     + '</div>'
     + '<div class="ht-info">'
     + '<div class="rp-slot" data-rp-id="' + pid + '">' + repostBubbleHTML(v.id) + '</div>'
-    + '<div class="ht-user">'
-    + '<span>' + avatarHTML(v.user_id, displayName, authorAvatarUrl, 44) + '</span>'
-    + '<div>'
-    + '<div class="ht-name">' + escapeHtml(String(displayName)) + verified + '</div>'
-    + '<div class="ht-handle">@' + escapeHtml(String(username)) + (time ? ' · ' + escapeHtml(String(time)) : '') + '</div>'
+    + '<div class="ht-user" data-author-uid="' + escapeHtml(String(v.user_id || '')) + '">'
+    + '<span' + openProfAttr + ' style="cursor:pointer;">' + avatarHTML(v.user_id, displayName, authorAvatarUrl, 36) + '</span>'
+    + '<div class="ht-user-meta"' + openProfAttr + '>'
+    + '<span class="ht-name">' + escapeHtml(username) + '</span>' + verified
+    + (time ? '<span class="ht-handle">· ' + escapeHtml(String(time)) + '</span>' : '')
     + '</div>'
+    + followBtn
     + '</div>'
     + captionHtml
     + '</div>'
     + '<div class="ht-time">0:00 / 0:00</div>'
     + '<div class="ht-commentbar">'
+    + '<div class="ht-comment-pill">'
     + '<input class="ht-comment-input" type="text" placeholder="Add a comment..." autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();postHomeTheatreComment(this);}">'
+    + '<button class="ht-comment-send" type="button" onclick="postHomeTheatreComment(this.previousElementSibling)" title="Send comment" aria-label="Send comment">' + lucideIcon('ig-send', 18) + '</button>'
+    + '</div>'
     + '</div>'
     + '</div>'
     + '</div>';
@@ -22959,13 +23168,33 @@ function toggleHomeTheatreSound(ev) {
 
 async function toggleHomeTheatreLike(postId) {
   const targetId = postId || homeTheatrePostId;
-  const v = targetId ? videos.find(x => String(x.id) === String(targetId)) : homeTheatrePost();
+  const v = targetId ? (findPostForRepost(targetId) || videos.find(x => String(x.id) === String(targetId))) : homeTheatrePost();
   if (!v) return;
   if (isCurrentUserBanned()) { showToast('Your account is suspended.'); return; }
   const idx = videos.findIndex(x => String(x.id) === String(v.id));
   const homeBtn = document.getElementById('hlike-' + v.id);
-  if (!homeBtn || idx < 0) return;
-  await toggleHomeLike(homeBtn, String(v.id), idx);
+  if (homeBtn && idx >= 0) {
+    await toggleHomeLike(homeBtn, String(v.id), idx);
+  } else {
+    const isLiked = !v.liked;
+    v.liked = isLiked;
+    v.likes = Math.max(0, (v.likes || 0) + (isLiked ? 1 : -1));
+    const slideBtn = homeTheatreActiveSlide() && homeTheatreActiveSlide().querySelector('[data-ht-action="like"]');
+    if (slideBtn) slideBtn.classList.toggle('liked', isLiked);
+    const reelBtn = document.getElementById('like-' + v.id);
+    if (reelBtn) reelBtn.classList.toggle('liked', isLiked);
+    const lc = document.getElementById('lc-' + v.id);
+    if (lc) lc.textContent = fmtC(v.likes);
+    try { if (!v.isSeed) await dbPut('videos', v); } catch (_) {}
+    await syncLikeToSupabase(v, isLiked, reelBtn || slideBtn);
+  }
+  syncHomeTheatreCounts();
+}
+
+async function toggleHomeTheatreSave(postId) {
+  const targetId = postId || homeTheatrePostId;
+  if (!targetId) return;
+  await toggleSave(targetId);
   syncHomeTheatreCounts();
 }
 
